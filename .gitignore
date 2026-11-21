@@ -1,0 +1,17 @@
+# Local datasets and generated outputs
+/results/
+
+# Python and development artifacts
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.DS_Store
+*.egg-info/
+build/
+dist/
+
+# Index and notebook artifacts outside the standard output directory
+*.faiss
+*.ipynb_checkpoints/

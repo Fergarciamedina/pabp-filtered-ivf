@@ -22,6 +22,15 @@ from pabp.search import (  # noqa: E402
     ivf_postfilter, list_ids, make_labels, search_pabp,
 )
 from summarize import write_outputs, summarize  # noqa: E402
+from prepare_hdf5 import download_hdf5, prepare_file  # noqa: E402
+
+
+SOURCE_URLS = {
+    "sift_128": "https://ann-benchmarks.com/sift-128-euclidean.hdf5",
+    "gist_960": "https://ann-benchmarks.com/gist-960-euclidean.hdf5",
+    "deep_96": "https://ann-benchmarks.com/deep-image-96-angular.hdf5",
+    "glove_100": "https://ann-benchmarks.com/glove-100-angular.hdf5",
+}
 
 
 def arguments() -> argparse.Namespace:
@@ -40,6 +49,10 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--run-id", default=None)
     parser.add_argument("--data-dir", type=Path, default=Path(os.environ.get("PABP_DATA_DIR", Path(__file__).resolve().parents[2] / "data")))
     parser.add_argument("--results-dir", type=Path, default=Path(os.environ.get("PABP_RESULTS_DIR", Path(__file__).resolve().parents[1] / "results")))
+    parser.add_argument("--source-url", help="HDF5 URL to download and prepare when arrays are absent")
+    parser.add_argument("--source-hdf5", type=Path, help="Existing local HDF5 source to prepare when arrays are absent")
+    parser.add_argument("--download", action="store_true", help="Download the registered HDF5 source if prepared arrays are absent")
+    parser.add_argument("--remove-source-after-prep", action="store_true", help="Delete the downloaded HDF5 file after verified extraction")
     return parser.parse_args()
 
 
@@ -55,6 +68,18 @@ def main() -> None:
         raise ValueError("Require 1 <= nprobe <= nlist and a positive candidate budget")
     prepared = args.data_dir / args.dataset / "prepared"
     base_file, query_file = prepared / "base.npy", prepared / "queries.npy"
+    if not base_file.exists() or not query_file.exists():
+        if args.source_hdf5 and not args.source_url:
+            raise ValueError("--source-url is required with --source-hdf5 for provenance")
+        source_url = args.source_url or SOURCE_URLS.get(args.dataset)
+        if not source_url or not (args.download or args.source_hdf5):
+            raise FileNotFoundError(f"Prepared arrays missing at {prepared}; use --download or --source-hdf5")
+        source = args.source_hdf5 or args.data_dir / args.dataset / "source" / "dataset.hdf5"
+        if args.source_hdf5 is None:
+            download_hdf5(source_url, source)
+        prepare_file(source, prepared, args.dataset, count, args.queries, args.metric, source_url)
+        if args.remove_source_after_prep and args.source_hdf5 is None:
+            source.unlink()
     base_all = np.load(base_file, mmap_mode="r", allow_pickle=False)
     queries_all = np.load(query_file, mmap_mode="r", allow_pickle=False)
     if base_all.dtype != np.float32 or queries_all.dtype != np.float32:

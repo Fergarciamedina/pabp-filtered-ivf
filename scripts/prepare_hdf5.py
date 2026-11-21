@@ -6,7 +6,9 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
+from urllib.request import urlopen
 
 import h5py
 import numpy as np
@@ -35,6 +37,61 @@ def copy_array(source: h5py.Dataset, destination: Path, count: int, normalize: b
     target.flush()
 
 
+def download_hdf5(url: str, destination: Path) -> Path:
+    if not url.startswith(("https://", "http://")):
+        raise ValueError("Dataset URL must use HTTP or HTTPS")
+    if destination.exists():
+        return destination
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_suffix(destination.suffix + ".partial")
+    try:
+        with urlopen(url) as source, temporary.open("wb") as target:
+            shutil.copyfileobj(source, target, length=8 * 1024 * 1024)
+        temporary.replace(destination)
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
+    return destination
+
+
+def prepare_file(source: Path, destination: Path, dataset: str, vectors: int,
+                 queries: int, metric: str, source_url: str) -> None:
+    if vectors < 1 or queries < 1:
+        raise ValueError("Vector and query counts must be positive")
+    if destination.exists():
+        raise FileExistsError(f"Prepared directory already exists: {destination}")
+    temporary = destination.with_name(destination.name + ".partial")
+    if temporary.exists():
+        raise FileExistsError(f"Incomplete preparation exists: {temporary}; remove it before retrying")
+    with h5py.File(source, "r") as handle:
+        if "train" not in handle or "test" not in handle:
+            raise ValueError("Expected HDF5 datasets named 'train' and 'test'")
+        base, query_array = handle["train"], handle["test"]
+        if base.ndim != 2 or query_array.ndim != 2 or base.shape[1] != query_array.shape[1]:
+            raise ValueError("Train and test arrays need matching vector dimensions")
+        if len(base) < vectors or len(query_array) < queries:
+            raise ValueError("Source has fewer vectors or queries than requested")
+        temporary.mkdir(parents=True)
+        copy_array(base, temporary / "base.npy", vectors, metric == "ip")
+        copy_array(query_array, temporary / "queries.npy", queries, metric == "ip")
+        dimension = base.shape[1]
+    manifest = {
+        "dataset": dataset,
+        "source_url": source_url,
+        "source_sha256": sha256(source),
+        "selection_rule": "first N train vectors and first Q test vectors, in source order",
+        "base_count": vectors,
+        "query_count": queries,
+        "dimension": dimension,
+        "metric": metric,
+        "normalization": "unit L2 norm" if metric == "ip" else "none",
+        "base_sha256": sha256(temporary / "base.npy"),
+        "queries_sha256": sha256(temporary / "queries.npy"),
+    }
+    (temporary / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(destination)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, required=True, help="Local HDF5 file with train and test arrays")
@@ -45,37 +102,9 @@ def main() -> None:
     parser.add_argument("--source-url", required=True, help="Persistent URL of the original data source")
     parser.add_argument("--data-dir", type=Path, default=Path(os.environ.get("PABP_DATA_DIR", Path(__file__).resolve().parents[2] / "data")))
     args = parser.parse_args()
-    if args.vectors < 1 or args.queries < 1:
-        raise ValueError("Vector and query counts must be positive")
     destination = args.data_dir / args.dataset / "prepared"
-    if destination.exists():
-        raise FileExistsError(f"Prepared directory already exists: {destination}")
-    with h5py.File(args.source, "r") as handle:
-        if "train" not in handle or "test" not in handle:
-            raise ValueError("Expected HDF5 datasets named 'train' and 'test'")
-        base, queries = handle["train"], handle["test"]
-        if base.ndim != 2 or queries.ndim != 2 or base.shape[1] != queries.shape[1]:
-            raise ValueError("Train and test arrays need matching vector dimensions")
-        if len(base) < args.vectors or len(queries) < args.queries:
-            raise ValueError("Source has fewer vectors or queries than requested")
-        destination.mkdir(parents=True)
-        copy_array(base, destination / "base.npy", args.vectors, args.metric == "ip")
-        copy_array(queries, destination / "queries.npy", args.queries, args.metric == "ip")
-        dimension = base.shape[1]
-    manifest = {
-        "dataset": args.dataset,
-        "source_url": args.source_url,
-        "source_sha256": sha256(args.source),
-        "selection_rule": "first N train vectors and first Q test vectors, in source order",
-        "base_count": args.vectors,
-        "query_count": args.queries,
-        "dimension": dimension,
-        "metric": args.metric,
-        "normalization": "unit L2 norm" if args.metric == "ip" else "none",
-        "base_sha256": sha256(destination / "base.npy"),
-        "queries_sha256": sha256(destination / "queries.npy"),
-    }
-    (destination / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    prepare_file(args.source, destination, args.dataset, args.vectors, args.queries,
+                 args.metric, args.source_url)
     print(destination)
 
 

@@ -51,7 +51,7 @@ All methods within an experiment must use the same dataset subset, query vectors
 | QPS | Completed queries divided by measured search time for a specified execution mode. |
 | IDs examined | Number of records considered for eligibility or candidate processing, with method-specific counting rules stated. |
 | Blocks skipped | PABP blocks proven unable to satisfy the predicate, reported as count and fraction of visited blocks. |
-| Build time and memory | Index construction time and peak or resident memory, with PABP summary overhead measured separately. |
+| Build time and memory | IVF and PABP construction times, process peak RSS, and separately labeled Python block-structure estimates. Native FAISS memory and isolated PABP overhead still require more precise instrumentation. |
 
 Save raw per-query measurements and return IDs before aggregation. Report recall and completeness alongside latency. For B3 and PABP, distinguish algorithmic work counters from wall-clock time because FAISS uses optimized native code while the prototype may run in Python.
 
@@ -67,6 +67,25 @@ Approximate float32 base-vector storage for the proposed profile counts is 0.90 
 
 The five families should be prepared and tested one at a time. The medium and large profiles may run in a hosted environment if local storage or RAM is insufficient. The source format matters: an HDF5 or monolithic archive may require downloading the complete source file before extracting a subset. A profile size alone does not make a source download smaller. Use a source that supports streaming or shards when available, or prepare the subset in the hosted environment and retain only the small result bundle locally. Cohere's published Wikipedia dataset supports streaming; verify its actual embedding dimension rather than assuming 768 dimensions.
 
-The intended execution interface will accept dataset and results roots through `PABP_DATA_DIR` and `PABP_RESULTS_DIR`, so the same code can run with local paths or mounted cloud storage. A Colab run should clone the code, install the pinned dependencies, mount storage for data and results, run one profile and dataset family at a time, and export `raw.csv`, `summary.csv`, `summary.md`, and `run.json` from each completed run. Save large vectors and indexes in mounted storage rather than the temporary Colab working directory. The search runner and Colab entry point are still pending implementation.
+The benchmark runner accepts dataset and results roots through `PABP_DATA_DIR` and `PABP_RESULTS_DIR`, so the same code can run with local paths or mounted cloud storage. A Colab run can clone the code, install the pinned dependencies, mount storage for data and results, and invoke `scripts/run_benchmark.py` for one profile and dataset family at a time. Export `raw.csv`, `summary.csv`, `summary.md`, and `run.json` from each completed run. Save large vectors in mounted storage rather than the temporary Colab working directory. A dedicated Colab notebook and automated experiment grid remain to be implemented.
+
+In Colab, mount Drive, place or clone this repository at `/content/drive/MyDrive/pabp-filtered-ivf`, and keep prepared arrays under `/content/drive/MyDrive/pabp-data/<dataset_id>/prepared/`. If the GitHub repository is private, use an authenticated clone or upload a code archive; do not place an access token in a notebook. Then run these cells:
+
+```python
+from google.colab import drive
+drive.mount("/content/drive")
+```
+
+```bash
+%cd /content/drive/MyDrive/pabp-filtered-ivf
+%pip install -r requirements.txt
+%env PABP_DATA_DIR=/content/drive/MyDrive/pabp-data
+%env PABP_RESULTS_DIR=/content/drive/MyDrive/pabp-results
+!python scripts/run_benchmark.py --profile large --dataset sift_128 --metric l2 --queries 20
+```
+
+Check available RAM before choosing a profile. A large profile may exceed a particular Colab runtime even when its prepared vector file fits on Drive; FAISS also holds an index in memory and the runner computes exact filtered ground truth. Keep `run.json` and the three result tables, which are small enough to review independently of the data. A controlled comparison must use matching profile, queries, metadata seed, and parameters across methods and hosts; latency from different hardware should not be pooled.
 
 The raw CSV consumed by `scripts/summarize.py` requires the following columns: `profile`, `dataset`, `vector_count`, `method`, `distribution`, `selectivity`, `nlist`, `nprobe`, `block_size`, `candidate_budget`, `run_id`, `recall_at_10`, `completeness`, `latency_ms`, `ids_examined`, and `blocks_skipped`. Use an empty string for a parameter that does not apply to a method. Each row represents one timed query. Additional columns may record query ID, returned IDs, eligible count, build time, and memory. The summarizer reports sequential QPS from the sum of per-query latencies; it does not claim concurrent throughput.
+
+The current runner rejects a scenario with fewer than ten eligible vectors, rather than assigning a misleading Recall@10 value to an empty or undersized ground-truth set. Its intended selectivity grid and profile sizes leave at least 50 eligible vectors. Record rejected scenarios and their eligible counts separately if a future grid explores smaller samples or more restrictive predicates.

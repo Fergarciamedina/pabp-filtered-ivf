@@ -4,17 +4,19 @@ Predicate-Aware Block Pruning (PABP) studies whether categorical metadata summar
 
 ## Project status
 
-The research design and proposal are complete. The public implementation, experiment runners, and measured results have not yet been added. Consequently, this checkout cannot currently reproduce benchmark results. See [the experiment protocol](docs/EXPERIMENTS.md) for the intended stages and measurement controls.
+The four search methods, a single-scenario benchmark runner, and a result summarizer are implemented. The repository does not contain real datasets or measured research results. A synthetic smoke check is useful for correctness, but it is not evidence about the performance of the approved dataset families. See [the experiment protocol](docs/EXPERIMENTS.md) for controls and remaining work.
 
 ## Repository layout
 
 | Path | Purpose |
 | --- | --- |
-| `src/pabp/` | Python package for dataset handling, IVF search, baselines, and PABP as implementation proceeds |
+| `src/pabp/` | Python implementations of IVF construction, three baselines, and PABP |
 | `configs/profiles.json` | Target vector counts for small, medium, and large runs |
+| `scripts/run_benchmark.py` | Run B1–B4 for one dataset, profile, predicate, and search configuration |
+| `scripts/prepare_hdf5.py` | Extract a bounded subset from a local ANN-Benchmarks HDF5 file |
 | `scripts/summarize.py` | Convert measured per-query CSV into `summary.csv` and `summary.md` |
 | `docs/EXPERIMENTS.md` | Method, evaluation protocol, and completion criteria |
-| `requirements.txt` | Initial runtime dependencies; versions must be validated and locked with the completed implementation |
+| `requirements.txt` | Pinned CPU dependencies tested on Python 3.11 for macOS arm64 |
 | `../data/` | Local raw and prepared datasets, outside the Git repository |
 | `results/` | Local indexes, per-query measurements, summaries, and figures, excluded from Git |
 
@@ -34,7 +36,7 @@ Each stage must validate its output before the next stage consumes it. No stage 
 
 ## Environment
 
-The planned implementation targets Python 3.11 on a CPU. Once the experiment scripts are present, install dependencies from the repository root:
+The implementation targets Python 3.11 on a CPU. Install dependencies from the repository root:
 
 ```bash
 python3.11 -m venv .venv
@@ -42,7 +44,25 @@ python3.11 -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-The dependency manifest is an initial specification, not a verified environment lock. Exact commands for obtaining data and reproducing search results will be documented here alongside the executable scripts. Until then, no benchmark command or result is implied.
+Prepare `../data/<dataset_id>/prepared/base.npy` and `queries.npy` as separate two-dimensional float32 arrays. Their columns must have the same dimension. Use L2 for SIFT and GIST; use `ip` only for datasets whose vectors and queries have been normalized for cosine search. Record the source and preprocessing in `manifest.json`. For an ANN-Benchmarks HDF5 source already available on disk, extract only the required profile subset:
+
+```bash
+python scripts/prepare_hdf5.py --source path/to/sift-128-euclidean.hdf5 \
+  --source-url https://ann-benchmarks.com/sift-128-euclidean.hdf5 \
+  --dataset sift_128 --vectors 100000 --queries 100 --metric l2
+```
+
+This limits the prepared copy, but the source HDF5 file itself must first be obtained. Source-specific acquisition instructions, including a streaming path for Cohere Wikipedia, remain to be implemented.
+
+For one measured scenario, run:
+
+```bash
+python scripts/run_benchmark.py --profile small --dataset sift_128 --metric l2 \
+  --distribution random --selectivity 0.1 --nlist 128 --nprobe 8 \
+  --block-size 64 --candidate-budget 100 --queries 20
+```
+
+The command writes `raw.csv`, `summary.csv`, `summary.md`, and `run.json` below `results/small/sift_128/<run_id>/`. Set `PABP_DATA_DIR` and `PABP_RESULTS_DIR` to use mounted cloud storage in Colab. The runner currently handles one scenario per invocation; an automated full experiment grid and source-specific dataset downloaders remain to be implemented. The current prototype reports a Python block-structure memory estimate and process peak RSS, but not isolated native FAISS memory overhead.
 
 Once measured per-query rows exist, create portable summaries with:
 
@@ -50,7 +70,7 @@ Once measured per-query rows exist, create portable summaries with:
 python scripts/summarize.py --input results/small/sift_128/run_001/raw.csv --output-dir results/small/sift_128/run_001
 ```
 
-This command creates `summary.csv` and `summary.md`. The CSV schema is specified in the experiment protocol. The same command works on a local machine or in Colab, and the resulting small files can be copied back without transferring the dataset or index.
+This command recreates `summary.csv` and `summary.md` from existing raw measurements. The CSV schema is specified in the experiment protocol. The same command works on a local machine or in Colab, and the resulting small files can be copied back without transferring the dataset or index.
 
 ## Naming conventions
 

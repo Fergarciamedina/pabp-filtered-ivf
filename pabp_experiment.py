@@ -9,14 +9,12 @@ import math
 import os
 import platform
 import resource
-import shutil
 import sys
 import time
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.request import urlopen
 
 import faiss
 import h5py
@@ -60,20 +58,34 @@ def list_ids(index: faiss.IndexIVFFlat) -> list[np.ndarray]:
     return lists
 
 
-def make_labels(lists: list[np.ndarray], count: int, selectivity: float, distribution: str, seed: int) -> np.ndarray:
+def make_labels(base: np.ndarray, selectivity: float, distribution: str, seed: int) -> np.ndarray:
     if not 0 <= selectivity <= 1:
         raise ValueError("selectivity must be between zero and one")
+    count = len(base)
     eligible_count = round(count * selectivity)
     labels = np.zeros(count, dtype=np.bool_)
     if distribution == "random":
         chosen = np.random.default_rng(seed).choice(count, eligible_count, replace=False)
     elif distribution == "correlated":
-        # Entire IVF lists are selected first; the final list may be partial.
-        chosen = np.concatenate(lists)[:eligible_count]
+        # A fixed projection ties labels to vector space without depending on the IVF configuration.
+        direction = np.random.default_rng(seed).standard_normal(base.shape[1]).astype(np.float32)
+        direction /= np.linalg.norm(direction)
+        projections = np.empty(count, dtype=np.float32)
+        for start in range(0, count, 8192):
+            end = min(start + 8192, count)
+            projections[start:end] = base[start:end] @ direction
+        chosen = np.lexsort((np.arange(count), projections))[:eligible_count]
     else:
         raise ValueError("distribution must be 'random' or 'correlated'")
     labels[chosen] = True
     return labels
+
+
+def metadata_filename(distribution: str, selectivity: float, seed: int, base_sha256: str) -> str:
+    basis_points = round(selectivity * 10000)
+    if abs(selectivity - basis_points / 10000) > 1e-12:
+        raise ValueError("Selectivity must be a whole number of basis points")
+    return f"{distribution}_s{basis_points:04d}bp_seed{seed}_base{base_sha256[:12]}.npy"
 
 
 def _topk(ids: np.ndarray, scores: np.ndarray, k: int, metric: str) -> list[int]:
@@ -270,23 +282,6 @@ def copy_array(source: h5py.Dataset, destination: Path, count: int, normalize: b
     target.flush()
 
 
-def download_hdf5(url: str, destination: Path) -> Path:
-    if not url.startswith(("https://", "http://")):
-        raise ValueError("Dataset URL must use HTTP or HTTPS")
-    if destination.exists():
-        return destination
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_suffix(destination.suffix + ".partial")
-    try:
-        with urlopen(url) as source, temporary.open("wb") as target:
-            shutil.copyfileobj(source, target, length=8 * 1024 * 1024)
-        temporary.replace(destination)
-    except Exception:
-        temporary.unlink(missing_ok=True)
-        raise
-    return destination
-
-
 def prepare_file(source: Path, destination: Path, dataset: str, vectors: int,
                  queries: int, metric: str, source_url: str) -> None:
     if vectors < 1 or queries < 1:
@@ -325,14 +320,6 @@ def prepare_file(source: Path, destination: Path, dataset: str, vectors: int,
     temporary.replace(destination)
 
 
-SOURCE_URLS = {
-    "sift_128": "https://ann-benchmarks.com/sift-128-euclidean.hdf5",
-    "gist_960": "https://ann-benchmarks.com/gist-960-euclidean.hdf5",
-    "deep_96": "https://ann-benchmarks.com/deep-image-96-angular.hdf5",
-    "glove_100": "https://ann-benchmarks.com/glove-100-angular.hdf5",
-}
-
-
 def arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", choices=("small", "medium", "large"), required=True)
@@ -349,10 +336,8 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--run-id", default=None)
     parser.add_argument("--data-dir", type=Path, default=Path(os.environ.get("PABP_DATA_DIR", Path.cwd() / "data")))
     parser.add_argument("--results-dir", type=Path, default=Path(os.environ.get("PABP_RESULTS_DIR", Path.cwd() / "results")))
-    parser.add_argument("--source-url", help="HDF5 URL to download and prepare when arrays are absent")
+    parser.add_argument("--source-url", help="Provenance URL for an existing local HDF5 source")
     parser.add_argument("--source-hdf5", type=Path, help="Existing local HDF5 source to prepare when arrays are absent")
-    parser.add_argument("--download", action="store_true", help="Download the registered HDF5 source if prepared arrays are absent")
-    parser.add_argument("--remove-source-after-prep", action="store_true", help="Delete the downloaded HDF5 file after verified extraction")
     return parser.parse_args()
 
 
@@ -371,15 +356,9 @@ def main() -> None:
     if not base_file.exists() or not query_file.exists():
         if args.source_hdf5 and not args.source_url:
             raise ValueError("--source-url is required with --source-hdf5 for provenance")
-        source_url = args.source_url or SOURCE_URLS.get(args.dataset)
-        if not source_url or not (args.download or args.source_hdf5):
-            raise FileNotFoundError(f"Prepared arrays missing at {prepared}; use --download or --source-hdf5")
-        source = args.source_hdf5 or args.data_dir / args.dataset / "source" / "dataset.hdf5"
-        if args.source_hdf5 is None:
-            download_hdf5(source_url, source)
-        prepare_file(source, prepared, args.dataset, count, args.queries, args.metric, source_url)
-        if args.remove_source_after_prep and args.source_hdf5 is None:
-            source.unlink()
+        if not args.source_hdf5:
+            raise FileNotFoundError(f"Prepared arrays missing at {prepared}; run scripts/prepare_small.py first")
+        prepare_file(args.source_hdf5, prepared, args.dataset, count, args.queries, args.metric, args.source_url)
     base_all = np.load(base_file, mmap_mode="r", allow_pickle=False)
     queries_all = np.load(query_file, mmap_mode="r", allow_pickle=False)
     if base_all.dtype != np.float32 or queries_all.dtype != np.float32:
@@ -397,7 +376,20 @@ def main() -> None:
     index = build_ivf(base, args.nlist, args.metric, args.seed)
     build_seconds = time.perf_counter() - started
     lists = list_ids(index)
-    labels = make_labels(lists, count, args.selectivity, args.distribution, args.seed)
+    base_sha256 = sha256(base_file)
+    metadata_file = args.data_dir / args.dataset / "metadata" / args.profile / metadata_filename(args.distribution, args.selectivity, args.seed, base_sha256)
+    if metadata_file.exists():
+        labels = np.load(metadata_file, allow_pickle=False)
+        if labels.dtype != np.bool_ or len(labels) != count or int(labels.sum()) != round(count * args.selectivity):
+            raise ValueError(f"Metadata file does not match this run: {metadata_file}")
+    else:
+        labels = make_labels(base, args.selectivity, args.distribution, args.seed)
+        metadata_file.parent.mkdir(parents=True, exist_ok=True)
+        temporary = metadata_file.with_suffix(".partial.npy")
+        if temporary.exists():
+            raise FileExistsError(f"Incomplete metadata file exists: {temporary}")
+        np.save(temporary, labels)
+        temporary.replace(metadata_file)
     eligible_ids = np.flatnonzero(labels).astype(np.int64)
     if len(eligible_ids) < 10:
         raise ValueError(f"Only {len(eligible_ids)} vectors satisfy the predicate; at least k=10 are required")
@@ -459,6 +451,8 @@ def main() -> None:
                 "bitmap_bytes": bitmap.nbytes,
                 "peak_rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * (1024 if sys.platform.startswith("linux") else 1),
                 "base_file": str(base_file.resolve()), "query_file": str(query_file.resolve()),
+                "base_sha256": base_sha256,
+                "metadata_file": str(metadata_file.resolve()), "metadata_sha256": sha256(metadata_file),
                 "python": sys.version.split()[0], "faiss": faiss.__version__,
                 "numpy": np.__version__, "platform": platform.platform()}
     manifest_file = prepared / "manifest.json"

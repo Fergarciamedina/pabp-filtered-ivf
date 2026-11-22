@@ -6,9 +6,7 @@ import argparse
 import hashlib
 import json
 import os
-import shutil
 from pathlib import Path
-from urllib.request import urlopen
 
 import h5py
 import numpy as np
@@ -35,23 +33,6 @@ def copy_array(source: h5py.Dataset, destination: Path, count: int, normalize: b
             block /= norms
         target[start:end] = block
     target.flush()
-
-
-def download_hdf5(url: str, destination: Path) -> Path:
-    if not url.startswith(("https://", "http://")):
-        raise ValueError("Dataset URL must use HTTP or HTTPS")
-    if destination.exists():
-        return destination
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_suffix(destination.suffix + ".partial")
-    try:
-        with urlopen(url) as source, temporary.open("wb") as target:
-            shutil.copyfileobj(source, target, length=8 * 1024 * 1024)
-        temporary.replace(destination)
-    except Exception:
-        temporary.unlink(missing_ok=True)
-        raise
-    return destination
 
 
 def prepare_file(source: Path, destination: Path, dataset: str, vectors: int,

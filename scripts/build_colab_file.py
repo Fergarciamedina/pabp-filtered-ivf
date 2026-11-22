@@ -19,14 +19,12 @@ import math
 import os
 import platform
 import resource
-import shutil
 import sys
 import time
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.request import urlopen
 
 import faiss
 import h5py

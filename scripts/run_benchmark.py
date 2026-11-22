@@ -19,18 +19,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from pabp.search import (  # noqa: E402
     bitmap_selector, build_ivf, build_pabp, exact_prefilter, faiss_bitmap,
-    ivf_postfilter, list_ids, make_labels, search_pabp,
+    ivf_postfilter, list_ids, make_labels, metadata_filename, search_pabp,
 )
 from summarize import write_outputs, summarize  # noqa: E402
-from prepare_hdf5 import download_hdf5, prepare_file  # noqa: E402
-
-
-SOURCE_URLS = {
-    "sift_128": "https://ann-benchmarks.com/sift-128-euclidean.hdf5",
-    "gist_960": "https://ann-benchmarks.com/gist-960-euclidean.hdf5",
-    "deep_96": "https://ann-benchmarks.com/deep-image-96-angular.hdf5",
-    "glove_100": "https://ann-benchmarks.com/glove-100-angular.hdf5",
-}
+from prepare_hdf5 import prepare_file, sha256  # noqa: E402
 
 
 def arguments() -> argparse.Namespace:
@@ -49,10 +41,8 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--run-id", default=None)
     parser.add_argument("--data-dir", type=Path, default=Path(os.environ.get("PABP_DATA_DIR", Path(__file__).resolve().parents[2] / "data")))
     parser.add_argument("--results-dir", type=Path, default=Path(os.environ.get("PABP_RESULTS_DIR", Path(__file__).resolve().parents[1] / "results")))
-    parser.add_argument("--source-url", help="HDF5 URL to download and prepare when arrays are absent")
+    parser.add_argument("--source-url", help="Provenance URL for an existing local HDF5 source")
     parser.add_argument("--source-hdf5", type=Path, help="Existing local HDF5 source to prepare when arrays are absent")
-    parser.add_argument("--download", action="store_true", help="Download the registered HDF5 source if prepared arrays are absent")
-    parser.add_argument("--remove-source-after-prep", action="store_true", help="Delete the downloaded HDF5 file after verified extraction")
     return parser.parse_args()
 
 
@@ -71,15 +61,9 @@ def main() -> None:
     if not base_file.exists() or not query_file.exists():
         if args.source_hdf5 and not args.source_url:
             raise ValueError("--source-url is required with --source-hdf5 for provenance")
-        source_url = args.source_url or SOURCE_URLS.get(args.dataset)
-        if not source_url or not (args.download or args.source_hdf5):
-            raise FileNotFoundError(f"Prepared arrays missing at {prepared}; use --download or --source-hdf5")
-        source = args.source_hdf5 or args.data_dir / args.dataset / "source" / "dataset.hdf5"
-        if args.source_hdf5 is None:
-            download_hdf5(source_url, source)
-        prepare_file(source, prepared, args.dataset, count, args.queries, args.metric, source_url)
-        if args.remove_source_after_prep and args.source_hdf5 is None:
-            source.unlink()
+        if not args.source_hdf5:
+            raise FileNotFoundError(f"Prepared arrays missing at {prepared}; run scripts/prepare_small.py first")
+        prepare_file(args.source_hdf5, prepared, args.dataset, count, args.queries, args.metric, args.source_url)
     base_all = np.load(base_file, mmap_mode="r", allow_pickle=False)
     queries_all = np.load(query_file, mmap_mode="r", allow_pickle=False)
     if base_all.dtype != np.float32 or queries_all.dtype != np.float32:
@@ -97,7 +81,20 @@ def main() -> None:
     index = build_ivf(base, args.nlist, args.metric, args.seed)
     build_seconds = time.perf_counter() - started
     lists = list_ids(index)
-    labels = make_labels(lists, count, args.selectivity, args.distribution, args.seed)
+    base_sha256 = sha256(base_file)
+    metadata_file = args.data_dir / args.dataset / "metadata" / args.profile / metadata_filename(args.distribution, args.selectivity, args.seed, base_sha256)
+    if metadata_file.exists():
+        labels = np.load(metadata_file, allow_pickle=False)
+        if labels.dtype != np.bool_ or len(labels) != count or int(labels.sum()) != round(count * args.selectivity):
+            raise ValueError(f"Metadata file does not match this run: {metadata_file}")
+    else:
+        labels = make_labels(base, args.selectivity, args.distribution, args.seed)
+        metadata_file.parent.mkdir(parents=True, exist_ok=True)
+        temporary = metadata_file.with_suffix(".partial.npy")
+        if temporary.exists():
+            raise FileExistsError(f"Incomplete metadata file exists: {temporary}")
+        np.save(temporary, labels)
+        temporary.replace(metadata_file)
     eligible_ids = np.flatnonzero(labels).astype(np.int64)
     if len(eligible_ids) < 10:
         raise ValueError(f"Only {len(eligible_ids)} vectors satisfy the predicate; at least k=10 are required")
@@ -159,6 +156,8 @@ def main() -> None:
                 "bitmap_bytes": bitmap.nbytes,
                 "peak_rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * (1024 if sys.platform.startswith("linux") else 1),
                 "base_file": str(base_file.resolve()), "query_file": str(query_file.resolve()),
+                "base_sha256": base_sha256,
+                "metadata_file": str(metadata_file.resolve()), "metadata_sha256": sha256(metadata_file),
                 "python": sys.version.split()[0], "faiss": faiss.__version__,
                 "numpy": np.__version__, "platform": platform.platform()}
     manifest_file = prepared / "manifest.json"

@@ -1,83 +1,103 @@
 # Predicate-Aware Block Pruning for Filtered IVF Search
 
-Predicate-Aware Block Pruning (PABP) studies whether categorical metadata summaries can reduce work during filtered search over dense IVF indexes. Each inverted list is divided into fixed-size blocks. A block is skipped only when its summary proves that it contains no vector satisfying the query predicate.
+Predicate-Aware Block Pruning (PABP) adds conservative categorical-presence summaries to fixed-size blocks within FAISS IVF lists. A filtered query skips a block only when its summary proves that no contained vector is eligible. The experiment compares exact pre-filtering (B1), fixed-budget IVF post-filtering (B2), FAISS `IDSelectorBitmap` filtering (B3), and PABP (B4) using identical vectors, queries, predicates, and search settings.
 
-## Project status
+The four methods and the single-scenario runner are implemented. No approved real-data benchmark result is included yet. The small-profile dataset preparer is implemented but has not reached the external dataset servers from the current environment. Local synthetic checks verify execution and B3/B4 result agreement; they are not research findings.
 
-The four search methods, a single-scenario benchmark runner, and a result summarizer are implemented. The repository does not contain real datasets or measured research results. A synthetic smoke check is useful for correctness, but it is not evidence about the performance of the approved dataset families. See [the experiment protocol](docs/EXPERIMENTS.md) for controls and remaining work.
+## Repository and data boundaries
 
-## Repository layout
+```text
+project/
+├── pabp-filtered-ivf/             Git repository: code and documentation
+│   ├── README.md                  Sole file named README.md
+│   ├── configs/profiles.json      Planned vector counts by profile
+│   ├── docs/DATA_STATUS.md        Verified acquisition status
+│   ├── docs/EXPERIMENTS.md        Evaluation protocol and metric definitions
+│   ├── pabp_experiment.py         Standalone runner for Colab
+│   ├── requirements.txt           Pinned Python dependencies
+│   ├── scripts/                   Preparation, execution, and summarization commands
+│   ├── src/pabp/                  Modular search implementation
+│   └── results/                   Generated results; ignored by Git
+└── data/                          Local dataset workspace; outside Git
+```
 
-| Path | Purpose |
-| --- | --- |
-| `src/pabp/` | Python implementations of IVF construction, three baselines, and PABP |
-| `pabp_experiment.py` | Standalone, single-file version of the complete HDF5 experiment for Colab |
-| `configs/profiles.json` | Target vector counts for small, medium, and large runs |
-| `scripts/run_benchmark.py` | Run B1–B4 for one dataset, profile, predicate, and search configuration |
-| `scripts/prepare_hdf5.py` | Extract a bounded subset from a local ANN-Benchmarks HDF5 file |
-| `scripts/summarize.py` | Convert measured per-query CSV into `summary.csv` and `summary.md` |
-| `scripts/build_colab_file.py` | Regenerate `pabp_experiment.py` after changing the modular source |
-| `docs/EXPERIMENTS.md` | Method, evaluation protocol, and completion criteria |
-| `requirements.txt` | Pinned CPU dependencies tested on Python 3.11 for macOS arm64 |
-| `../data/` | Local raw and prepared datasets, outside the Git repository |
-| `results/` | Local indexes, per-query measurements, summaries, and figures, excluded from Git |
+Dataset bytes, metadata masks, caches, and indexes never belong in Git. The repository includes instructions and manifests so another machine can recreate them. `results/` contains measured outputs and is ignored by Git until results are reviewed for publication.
 
-The local dataset directory is `project/data/`, alongside this repository. The `results/` directory is created by the workflow when needed and excluded from Git. Earlier planning notes and submitted artifacts are retained outside the repository in `project_archive/`.
+## What the small profile means
 
-Keep one dataset family at a time under `../data/<dataset_id>/`, with `source/` for downloaded files and `prepared/` for the selected vectors, queries, and provenance manifest. Results follow `results/<profile>/<dataset_id>/<run_id>/`. Every per-query record identifies its search method; separate method folders would duplicate data and make paired comparisons harder. See [the data and execution plan](docs/EXPERIMENTS.md#data-and-execution-plan).
+The **small** profile is an exact, fixed subset size per family, not a statement about the original dataset size or an accuracy category. It uses the first `N` base vectors in source order and the first 100 separate source queries. For Cohere, which has one streamed split, the next 100 rows after the base subset become disjoint queries. All search methods use those same 100 queries.
 
-## Workflow
+| Dataset ID | Small base vectors | Dimensions | Metric | Approximate base array size | Small-profile source |
+| --- | ---: | ---: | --- | ---: | --- |
+| `sift_128` | 100,000 | 128 | squared L2 | 51.2 MB | [ANN-Benchmarks SIFT](https://ann-benchmarks.com/sift-128-euclidean.hdf5) |
+| `gist_960` | 100,000 | 960 | squared L2 | 384.0 MB | [ANN-Benchmarks GIST](https://ann-benchmarks.com/gist-960-euclidean.hdf5) |
+| `deep_96` | 100,000 | 96 | cosine via normalized inner product | 38.4 MB | [ANN-Benchmarks Deep](https://ann-benchmarks.com/deep-image-96-angular.hdf5) |
+| `glove_100` | 50,000 | 100 | cosine via normalized inner product | 20.0 MB | [ANN-Benchmarks GloVe](https://ann-benchmarks.com/glove-100-angular.hdf5) |
+| `cohere_wikipedia` | 100,000 | 1024 | cosine via normalized inner product | 409.6 MB | [Cohere Wikipedia, Simple English](https://huggingface.co/datasets/CohereLabs/wikipedia-2023-11-embed-multilingual-v3) |
 
-1. **Prepare data:** obtain an approved dataset subset, record its source and checksum, and assign stable vector IDs.
-2. **Generate predicates:** create reproducible random and vector-correlated categorical labels at each selectivity.
-3. **Build search structures:** construct one IVF index and the block summaries used by PABP.
-4. **Run comparisons:** evaluate exact pre-filtering, fixed-budget IVF post-filtering, FAISS bitmap filtering, and PABP on identical inputs.
-5. **Analyze results:** retain per-query outputs and report quality, latency, search work, build time, and memory cost.
+The five base arrays total approximately **903.2 MB** in float32 before `.npy` headers, queries, metadata, indexes, and results. These are calculated storage estimates, not measured download sizes. The HDF5 source files are much larger; the small-profile preparer requests only needed byte ranges and refuses a server response that would download a complete source file. Cohere uses a pinned dataset revision and streaming. Source size, transferred bytes, and source identity are recorded when available.
 
-Each stage must validate its output before the next stage consumes it. No stage is marked complete solely by the presence of a directory.
+Only the small profile is authorized for local preparation now. `medium` and `large` remain in `configs/profiles.json` as future plans; this preparation command never downloads or builds them.
 
-## Environment
+## Dataset directory contract
 
-The implementation targets Python 3.11 on a CPU. Install dependencies from the repository root:
+```text
+project/data/<dataset_id>/
+├── prepared/
+│   ├── base.npy              float32 array, shape (N, d)
+│   ├── queries.npy           float32 array, shape (100, d)
+│   ├── manifest.json         source, subset rule, dimensions, metric, checksums
+│   ├── base_source_ids.txt   Cohere only: one original ID per base row
+│   └── query_source_ids.txt  Cohere only: one original ID per query row
+└── metadata/small/
+    └── <distribution>_s<bp>bp_seed42_base<hash12>.npy
+```
+
+`<dataset_id>` must match the table exactly. `N` is the small-profile count; `d` is the verified source dimension. HDF5 vector ID `i` means row `i` of `base.npy`. Cohere vector ID `i` means prepared row `i`, with its original dataset ID in `base_source_ids.txt`. The first `N` source rows are retained without shuffling, allowing later size profiles to reuse a stable prefix. Queries never appear in the indexed base subset.
+
+Metadata files contain boolean eligibility masks with one value per base vector. The filename includes distribution (`random` or `correlated`), selectivity in basis points (`s5000bp` = 50%, `s1000bp` = 10%, `s0100bp` = 1%, `s0010bp` = 0.1%), seed, and the first 12 characters of the prepared base-file SHA-256. Eight masks are created per dataset: four selectivities times two distributions. Random masks choose exactly the requested count with seed 42. Correlated masks select vectors by a seeded projection in vector space, independent of IVF `nlist`; therefore the same metadata can be reused across index configurations. Neither distribution represents native dataset attributes.
+
+Each `manifest.json` records source URL or repository revision, source selection rule, actual counts and dimension, distance metric, normalization, and SHA-256 checksums for prepared arrays. HDF5 range access records source size, ETag, last-modified value, byte count, and request count; a full source checksum is unavailable without downloading the full source. Cohere records the pinned revision, configuration, split, and source-ID file checksums. A manifest describes preparation; it does not contain experimental results.
+
+Preparation validates array shape, dtype, finite values, and unit norm for cosine workloads before publishing a `prepared/` directory. Partial writes remain in `prepared.partial/` for inspection and are never presented as valid data. Existing prepared files and user files are not overwritten. The preparer checks that combined local data and results stay below **20 GB** and that at least **25 GB** remain free before each family. Datasets are processed sequentially. It creates no full local HDF5 archive; the Cohere streaming cache is placed under the data root and removed only after successful verification.
+
+## Prepare only small subsets
+
+Use Python 3.11. From the Git repository root:
 
 ```bash
 python3.11 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
+python scripts/prepare_small.py --dataset all --queries 100
 ```
 
-Prepare `../data/<dataset_id>/prepared/base.npy` and `queries.npy` as separate two-dimensional float32 arrays. Their columns must have the same dimension. Use L2 for SIFT and GIST; use `ip` only for datasets whose vectors and queries have been normalized for cosine search. Record the source and preprocessing in `manifest.json`. For an ANN-Benchmarks HDF5 source already available on disk, extract only the required profile subset:
+`--dataset all` processes SIFT, GIST, Deep, GloVe, and Cohere one at a time. A single family can be retried with `--dataset sift_128` (or another registered ID). It never requests medium or large data. If an HDF5 server does not support byte ranges, preparation stops before downloading the complete file. If the source is unreachable, no prepared dataset is claimed. See [DATA_STATUS.md](docs/DATA_STATUS.md) for verified progress.
 
-```bash
-python scripts/prepare_hdf5.py --source path/to/sift-128-euclidean.hdf5 \
-  --source-url https://ann-benchmarks.com/sift-128-euclidean.hdf5 \
-  --dataset sift_128 --vectors 100000 --queries 100 --metric l2
-```
-
-This limits the prepared copy, but the source HDF5 file itself must first be obtained. For SIFT, GIST, Deep, and GloVe, the benchmark command can download the registered ANN-Benchmarks HDF5 source automatically with `--download`. The source file is downloaded in full before subset extraction; use `--remove-source-after-prep` to discard it after checksum-verified preparation. Cohere Wikipedia has no HDF5 downloader in this version and requires separately prepared arrays.
-
-For one measured scenario, run:
+## Run one controlled comparison
 
 ```bash
 python scripts/run_benchmark.py --profile small --dataset sift_128 --metric l2 \
   --distribution random --selectivity 0.1 --nlist 128 --nprobe 8 \
-  --block-size 64 --candidate-budget 100 --queries 20
+  --block-size 64 --candidate-budget 100 --queries 100 --seed 42
 ```
 
-The command writes `raw.csv`, `summary.csv`, `summary.md`, and `run.json` below `results/small/sift_128/<run_id>/`. Set `PABP_DATA_DIR` and `PABP_RESULTS_DIR` to use mounted cloud storage in Colab. It executes B1, B2, B3, and PABP on the same queries and metadata assignment in one invocation. It currently handles one scenario per invocation; an automated full parameter grid and the Cohere streaming preparer remain to be implemented. The current prototype reports a Python block-structure memory estimate and process peak RSS, but not isolated native FAISS memory overhead.
+One invocation executes B1–B4 on the same 100 queries and saved predicate mask. The exact eligible nearest neighbors from B1 provide ground truth for filtered Recall@10. Change `--metric` to `ip` for normalized Deep, GloVe, or Cohere vectors. Repeat across all four selectivities and both metadata distributions. The current runner handles one configuration per invocation; a complete automated parameter grid is still pending.
 
-## One Colab cell
+Each run writes `results/<profile>/<dataset_id>/<run_id>/raw.csv`, `summary.csv`, `summary.md`, and `run.json`. `raw.csv` has one row per query and method, with returned IDs, Recall@10, completeness, latency, IDs examined, and blocks skipped. `summary.csv` and `summary.md` aggregate by method and configuration. `run.json` records parameters, build times, memory estimates, environment, and data provenance. The metric definitions and limitations are in [EXPERIMENTS.md](docs/EXPERIMENTS.md).
 
-Upload only `pabp_experiment.py` when prompted by the cell below. The code and result tables are small; the dataset stays on Google Drive. Set the inputs at the top and run the cell. For the four registered HDF5 families, `DOWNLOAD = True` obtains the source automatically if prepared arrays are absent. The complete source file may be several gigabytes even for a small profile. `REMOVE_SOURCE = True` removes that downloaded source after extraction, leaving the prepared subset on Drive.
+## Move the same experiment to Colab
+
+`pabp_experiment.py` is a readable single-file build of the modular runner. Upload it to Colab, install the versions in `requirements.txt`, mount Drive, and pass `--data-dir` and `--results-dir` pointing to mounted storage. The same prepared `.npy` arrays and metadata layout work on either machine. Keep dataset arrays and results on Drive, not in Git. The standalone file is regenerated with `python scripts/build_colab_file.py` after source changes. Colab execution has not yet been validated in a live runtime.
+
+The following Colab cell accepts one dataset and configuration, then executes all four methods. Upload `pabp_experiment.py` when prompted. Place prepared data under `MyDrive/pabp-data/<dataset_id>/prepared/` first; this cell does not download an oversized source file.
 
 ```python
-# @title Run all four search methods
+# @title Compare B1, B2, B3, and PABP
 PROFILE = "small"  # @param ["small", "medium", "large"]
 DATASET = "sift_128"  # @param ["sift_128", "gist_960", "deep_96", "glove_100", "cohere_wikipedia"]
 DISTRIBUTION = "random"  # @param ["random", "correlated"]
 SELECTIVITY = 0.1  # @param {type:"number"}
-DOWNLOAD = True  # @param {type:"boolean"}
-REMOVE_SOURCE = True  # @param {type:"boolean"}
 
 import os
 import subprocess
@@ -89,39 +109,19 @@ from google.colab import drive, files
 drive.mount("/content/drive")
 os.chdir("/content")
 if not Path("pabp_experiment.py").exists():
-    files.upload()  # Select pabp_experiment.py from the repository.
-subprocess.run([sys.executable, "-m", "pip", "install", "numpy==1.26.4", "faiss-cpu==1.8.0", "h5py==3.11.0", "packaging==24.2"], check=True)
-
+    files.upload()
+subprocess.run([sys.executable, "-m", "pip", "install", "numpy==1.26.4",
+                "faiss-cpu==1.8.0", "h5py==3.11.0", "packaging==24.2"], check=True)
 metric = "l2" if DATASET in ("sift_128", "gist_960") else "ip"
-if DATASET == "cohere_wikipedia" and DOWNLOAD:
-    raise ValueError("Prepare Cohere vectors separately; streaming preparation is not implemented yet")
 run_id = datetime.now(timezone.utc).strftime("colab_%Y%m%dT%H%M%SZ")
 data_dir = Path("/content/drive/MyDrive/pabp-data")
 results_dir = Path("/content/drive/MyDrive/pabp-results")
-command = [sys.executable, "pabp_experiment.py", "--profile", PROFILE,
-           "--dataset", DATASET, "--metric", metric, "--distribution", DISTRIBUTION,
-           "--selectivity", str(SELECTIVITY), "--run-id", run_id,
-           "--data-dir", str(data_dir), "--results-dir", str(results_dir)]
-if DOWNLOAD:
-    command.append("--download")
-if REMOVE_SOURCE:
-    command.append("--remove-source-after-prep")
-subprocess.run(command, check=True)
+subprocess.run([sys.executable, "pabp_experiment.py", "--profile", PROFILE,
+                "--dataset", DATASET, "--metric", metric,
+                "--distribution", DISTRIBUTION, "--selectivity", str(SELECTIVITY),
+                "--data-dir", str(data_dir), "--results-dir", str(results_dir),
+                "--run-id", run_id, "--queries", "100"], check=True)
 result_dir = results_dir / PROFILE / DATASET / run_id
 print((result_dir / "summary.md").read_text())
-print("Saved result files:", result_dir)
+print("Result directory:", result_dir)
 ```
-
-The single file is generated from the modular source. After editing the source, run `python scripts/build_colab_file.py` and commit the updated file. A prepared dataset must contain at least the requested profile count. If a later profile requires more vectors, prepare a larger subset; the runner does not silently reuse an undersized one. The Colab cell has not yet been tested on a live Colab runtime.
-
-Once measured per-query rows exist, create portable summaries with:
-
-```bash
-python scripts/summarize.py --input results/small/sift_128/run_001/raw.csv --output-dir results/small/sift_128/run_001
-```
-
-This command recreates `summary.csv` and `summary.md` from existing raw measurements. The CSV schema is specified in the experiment protocol. The same command works on a local machine or in Colab, and the resulting small files can be copied back without transferring the dataset or index.
-
-## Naming conventions
-
-Use `snake_case` for Python modules, functions, configuration keys, and generated files. Name source modules by responsibility, such as `datasets.py`, `metadata.py`, `ivf.py`, `pabp.py`, and `evaluation.py`; add each only when implemented. Use stable dataset identifiers (`sift_128`, `gist_960`, `deep_96`, `glove_100`, `cohere_wikipedia`) and method identifiers (`exact_prefilter`, `ivf_postfilter`, `faiss_bitmap`, `pabp`) in configurations and result records. Include dataset, metadata distribution, selectivity, `nlist`, `nprobe`, block size, seed, and run ID in each result record rather than encoding the entire configuration in a filename.

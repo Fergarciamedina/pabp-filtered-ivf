@@ -27,6 +27,29 @@ At completion, `project/data/` occupied approximately 8.14 GiB on disk. The file
 | `gist_960` | 100,000 | No | 0/8 |
 | `deep_96` | 100,000 | No | 0/8 |
 | `glove_100` | 50,000 | No | 0/8 |
-| `cohere_wikipedia` | 100,000 | No source or prepared subset | 0/8 |
+| `cohere_wikipedia` | 100,000 | Initial 10,000-vector extract only; small profile not prepared | 0/8 |
 
-The existing `scripts/prepare_small.py` reads the HDF5 source URLs through HTTP byte ranges. It does not yet use these local HDF5 copies. Preparing subsets from the local sources requires a separate, explicit preparation step. Cohere is outside the four-file download request.
+The existing `scripts/prepare_small.py` reads the HDF5 source URLs through HTTP byte ranges. It does not yet use these local HDF5 copies. Preparing subsets from the local sources requires a separate, explicit preparation step.
+
+## Cohere initial extract
+
+The initial Cohere extract uses the official [Cohere Wikipedia dataset](https://huggingface.co/datasets/CohereLabs/wikipedia-2023-11-embed-multilingual-v3), configuration `simple`, split `train`, revision `ade45fb52bd549f5e8c065636fe4160a43c2af36`. Python HTTPS resolution failed in this environment, so only `simple/0000.parquet` was obtained with `curl` (212,459,650 bytes), processed locally, and removed after validation. This is one shard of the dataset, not the full collection. The script reads only `_id` and `emb` in batches of 128; it never loads document text.
+
+| Local output | Purpose | Actual size |
+| --- | --- | ---: |
+| `cohere_wikipedia/initial_10k/base.npy` | 10,000 float32 vectors, each 1,024-dimensional and unit-normalized | 40,960,128 bytes |
+| `cohere_wikipedia/initial_10k/base_source_ids.txt` | One unique official `_id` per vector, in matching row order | 228,613 bytes |
+| `cohere_wikipedia/initial_10k/manifest.json` | Source revision, selection rule, checksums, validation, and process memory | See local file |
+
+The extracted vectors passed shape, finite-value, and unit-norm checks. All 10,000 IDs are unique. Peak process resident memory was **224,477,184 bytes (214.1 MiB)**, measured with `resource.getrusage` during preparation. The vector file's SHA-256 is `8a600d487259f09c9cc36dc3b88266f49c087402575b1578106b9e9c6415ef89`. No query vectors, metadata masks, or benchmarks were generated.
+
+To reproduce this bounded extract from the repository root, first download the single pinned shard, then run the preparer. It refuses source shards larger than 300 MB and requires at least 25 GB of free disk space:
+
+```bash
+mkdir -p ../data/_cache/cohere_initial
+curl --fail --location --show-error --output ../data/_cache/cohere_initial/0000.parquet \
+  https://huggingface.co/datasets/CohereLabs/wikipedia-2023-11-embed-multilingual-v3/resolve/ade45fb52bd549f5e8c065636fe4160a43c2af36/simple/0000.parquet
+python scripts/prepare_cohere_initial.py
+```
+
+The preparer refuses to overwrite an existing `initial_10k` directory. The shard can be removed after the prepared outputs and manifest are verified. This extract is separate from the planned 100,000-vector `small` profile.

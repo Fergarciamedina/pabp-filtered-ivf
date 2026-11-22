@@ -2,7 +2,7 @@
 
 Predicate-Aware Block Pruning (PABP) adds conservative categorical-presence summaries to fixed-size blocks within FAISS IVF lists. A filtered query skips a block only when its summary proves that no contained vector is eligible. The experiment compares exact pre-filtering (B1), fixed-budget IVF post-filtering (B2), FAISS `IDSelectorBitmap` filtering (B3), and PABP (B4) using identical vectors, queries, predicates, and search settings.
 
-The four methods and the single-scenario runner are implemented. Four original ANN-Benchmarks HDF5 sources have been downloaded and verified locally. They are source files, not prepared subsets, and no approved real-data benchmark result is included yet. Local synthetic checks verify execution and B3/B4 result agreement; they are not research findings.
+The four methods and the single-scenario runner are implemented. Four original ANN-Benchmarks HDF5 sources have been downloaded and verified locally. A separate initial extract of 10,000 Cohere Wikipedia embeddings has also been prepared. No approved real-data benchmark result is included yet. Local synthetic checks verify execution and B3/B4 result agreement; they are not research findings.
 
 ## Repository and data boundaries
 
@@ -46,6 +46,10 @@ project/data/<dataset_id>/
 ├── source/                  Downloaded ANN-Benchmarks HDF5 sources; four families only
 │   ├── <source-name>.hdf5
 │   └── <source-name>.hdf5.verification.json
+├── initial_10k/             Cohere only: separate, verified initial extract
+│   ├── base.npy             10,000 float32 vectors with 1,024 dimensions
+│   ├── base_source_ids.txt  One original source ID per vector
+│   └── manifest.json        Source revision, checksums, and measured memory
 ├── prepared/                Created by a separate preparation step
 │   ├── base.npy              float32 array, shape (N, d)
 │   ├── queries.npy           float32 array, shape (100, d)
@@ -56,7 +60,7 @@ project/data/<dataset_id>/
     └── <distribution>_s<bp>bp_seed42_base<hash12>.npy
 ```
 
-`<dataset_id>` must match the table exactly. `N` is the small-profile count; `d` is the verified source dimension. HDF5 vector ID `i` means row `i` of `base.npy`. Cohere vector ID `i` means prepared row `i`, with its original dataset ID in `base_source_ids.txt`. The first `N` source rows are retained without shuffling, allowing later size profiles to reuse a stable prefix. Queries never appear in the indexed base subset.
+`<dataset_id>` must match the table exactly. `N` is the small-profile count; `d` is the verified source dimension. HDF5 vector ID `i` means row `i` of `base.npy`. Cohere vector ID `i` means prepared row `i`, with its original dataset ID in `base_source_ids.txt`. The first `N` source rows are retained without shuffling, allowing later size profiles to reuse a stable prefix. Queries never appear in the indexed base subset. Cohere's `initial_10k/` is an independently prepared 10,000-vector extract; it has no queries or metadata and does not count as the 100,000-vector `small` profile. Its acquisition and resource measurements are recorded in [DATA_STATUS.md](docs/DATA_STATUS.md).
 
 Metadata files contain boolean eligibility masks with one value per base vector. The filename includes distribution (`random` or `correlated`), selectivity in basis points (`s5000bp` = 50%, `s1000bp` = 10%, `s0100bp` = 1%, `s0010bp` = 0.1%), seed, and the first 12 characters of the prepared base-file SHA-256. Eight masks are created per dataset: four selectivities times two distributions. Random masks choose exactly the requested count with seed 42. Correlated masks select vectors by a seeded projection in vector space, independent of IVF `nlist`; therefore the same metadata can be reused across index configurations. Neither distribution represents native dataset attributes.
 

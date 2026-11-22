@@ -21,11 +21,11 @@ These are planned subset sizes, not completed experiments. The Cohere `simple` c
 Progress is checked only after the named artifact and validation exist:
 
 - [x] Four ANN-Benchmarks HDF5 sources downloaded and verified; separate Cohere 10,000-vector pilot extract verified.
-- [ ] **Small:** all five subsets and query sets prepared; B1–B4 benchmark outputs validated on the local Mac.
-- [ ] **Medium:** all five planned subsets prepared and B1–B4 outputs validated in a documented hosted runtime.
-- [ ] **Large:** all five planned subsets prepared and B1–B4 outputs validated in a documented hosted runtime.
+- [x] **Small:** five families evaluated locally with 20 queries and two repetitions across 56 scenarios per family.
+- [x] **Medium:** five families evaluated on the M4 Mac with 10 queries and one repetition across 56 scenarios per family.
+- [ ] **Large:** Deep (5,000,000), SIFT (1,000,000), and GloVe (400,000) evaluated locally with five queries and one repetition. GIST and Cohere remain pending in a suitable hosted environment.
 
-The Cohere 10,000-vector pilot has no query set or benchmark results. It does not complete the `small` stage. Python HTTPS resolution blocked the initial Cohere stream on the local Mac. The successful first-shard acquisition used curl. The suite now has a bounded Parquet preparation path for all profiles. Its benchmark-sized outputs are pending. Mark a stage complete only after recording the run manifest, filtered ground truth, metrics, and execution environment for every dataset in that stage.
+The Cohere 10,000-vector pilot has no query set or benchmark results. It does not complete the `small` stage. Python HTTPS resolution blocked the initial Cohere stream on the local Mac. The successful first-shard acquisition used curl. The suite now has a bounded Parquet preparation path for all profiles. The small and medium outputs were subsequently prepared and evaluated. Mark a stage complete only after recording the run manifest, filtered ground truth, metrics, and execution environment for every dataset in that stage.
 
 ## Downloaded source files
 
@@ -48,13 +48,13 @@ At completion of the four-file acquisition, `project/data/` occupied approximate
 
 | Dataset ID | Small target | Prepared | Metadata masks |
 | --- | ---: | --- | ---: |
-| `sift_128` | 100,000 | Yes: 100,000 base vectors and 100 separate queries; no benchmark yet | 8/8 |
-| `gist_960` | 100,000 | No | 0/8 |
-| `deep_96` | 100,000 | No | 0/8 |
-| `glove_100` | 50,000 | No | 0/8 |
-| `cohere_wikipedia` | 100,000 | Initial 10,000-vector extract only; small profile not prepared | 0/8 |
+| `sift_128` | 100,000 | Yes, evaluated with 100,000 base vectors and 100 separate queries | 8/8 |
+| `gist_960` | 100,000 | Yes, evaluated | 8/8 |
+| `deep_96` | 100,000 | Yes, evaluated | 8/8 |
+| `glove_100` | 50,000 | Yes, evaluated | 8/8 |
+| `cohere_wikipedia` | 100,000 | Yes, evaluated; separate 10,000-vector pilot also retained | 8/8 |
 
-`scripts/prepare_small.py` now uses the local HDF5 source when present. On another machine without the full file, it can request bounded HTTP byte ranges instead. The local path was verified with SIFT: `base.npy` has shape `(100000, 128)`, `queries.npy` has shape `(100, 128)`, and eight metadata masks were written. The prepared manifest records the source SHA-256 and subset rule. Benchmark execution is pending.
+`scripts/prepare_small.py` now uses the local HDF5 source when present. On another machine without the full file, it can request bounded HTTP byte ranges instead. The local path was verified with SIFT: `base.npy` has shape `(100000, 128)`, `queries.npy` has shape `(100, 128)`, and eight metadata masks were written. The prepared manifest records the source SHA-256 and subset rule. The local benchmark was subsequently executed.
 
 ## Cohere initial extract
 
@@ -82,3 +82,7 @@ The preparer refuses to overwrite an existing `initial_10k` directory. The shard
 ## Prepared profile convention
 
 The preparer writes `prepared/`, `prepared_medium/`, and `prepared_large/` for the small, medium, and large profiles. The existing prepared SIFT subset remains compatible. ANN-Benchmarks uses prefixes of the source `train` and `test` arrays. Cohere reserves query rows from pinned shard `simple/0006.parquet` and uses prefixes of shards `0000` through `0005` for the base. The large profile can require transferring all seven Simple English shards in sequence. The preparation retains only selected vectors and IDs and removes each temporary shard after reading it.
+
+## Local evaluation results
+
+The small and medium evaluations cover all five families. Deep, SIFT, and GloVe were also evaluated at their large profile sizes. The complete local records are in the ignored `results/suites/` directories and `results/combined_20261122/`. Their report briefs record query counts, repetitions, limitations, and independent ground-truth spot checks. The remaining two large profiles require additional space or another runtime.

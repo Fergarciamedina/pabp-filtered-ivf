@@ -2,7 +2,7 @@
 
 PABP divides dense FAISS IVF lists into fixed-size blocks. A Boolean summary records whether each block can contain a vector eligible for the predicate being evaluated. The experiment compares exact pre-filtering (B1), IVF post-filtering (B2), FAISS bitmap filtering (B3), and PABP (B4).
 
-The local data workspace contains four verified ANN-Benchmarks HDF5 sources, a prepared SIFT small subset, and a separate 10,000-vector Cohere pilot. The benchmark stages are pending. See [data inventory and progress](docs/DATA_STATUS.md), [experimental protocol](docs/EXPERIMENTS.md), and [attribution and acknowledgments](docs/ATTRIBUTION.md).
+The local data workspace contains four verified ANN-Benchmarks HDF5 sources, a prepared SIFT small subset, and a separate 10,000-vector Cohere pilot. Small and medium benchmarks cover all five families. Large benchmarks cover SIFT, Deep, and GloVe. See [data inventory and progress](docs/DATA_STATUS.md), [experimental protocol](docs/EXPERIMENTS.md), and [attribution and acknowledgments](docs/ATTRIBUTION.md).
 
 ## Repository layout
 
@@ -113,3 +113,7 @@ Regenerate the standalone file with `python scripts/build_colab_file.py` after c
 ## Files to share for analysis
 
 Each suite writes `plan.json`, `suite_summary.csv`, `b3_b4_comparison.csv`, and `analysis.md` under `results/suites/<run_id>/`. Start with these four files. Each scenario also retains `raw.csv`, `summary.csv`, `summary.md`, and `run.json` with the returned IDs, measurements, and provenance. Exact filtered ground truth is stored in the B1 rows of `raw.csv`.
+
+## Local evaluation and figures
+
+Measured outputs are stored under `results/suites/` and `results/combined_20261122/`. Install `requirements-analysis.txt` for the audit and figure scripts. Use `python scripts/analyze_results.py --suite <suite-dir> --data-dir ../data` to recompute a suite audit and figures. Use `python scripts/compare_scales.py --suites <suite-dir> ... --output <output-dir>` to combine tables and chart the reference settings. `results/combined_20261122/REPORT_BRIEF.md` records the scope and limitations of the current local measurements.

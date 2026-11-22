@@ -47,7 +47,7 @@ In the paired comparison CSV, `p50_speedup_b3_over_b4` above 1 means lower B4 me
 
 ## Data preparation and run evidence
 
-The local MacBook Air uses the small profile as a proof of concept. Medium and large runs are planned for Colab or an adequately sized hosted runtime. Prepare and execute one family at a time. Keep datasets outside Git and copy results from hosted storage after the run. The checkout's current acquisition and evaluation checklist is in [DATA_STATUS.md](DATA_STATUS.md).
+The local MacBook Air was used to evaluate the small and medium profiles. The current report scope ends at medium. Prepare and execute one family at a time. Keep datasets outside Git and copy results from hosted storage after the run. The checkout's current acquisition and evaluation checklist is in [DATA_STATUS.md](DATA_STATUS.md).
 
 ANN-Benchmarks source queries are selected from the `test` split. Cohere uses a fixed query prefix of the last pinned Simple English shard and a base prefix from the preceding shards. This keeps queries disjoint from the index and fixed as the base grows. Source IDs, array checksums, dimensions, and metrics are recorded in the prepared manifest. The 10,000-vector Cohere pilot remains a separate acquisition artifact.
 

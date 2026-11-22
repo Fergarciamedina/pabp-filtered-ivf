@@ -4,7 +4,7 @@ The data workspace is `project/data/`, a sibling of the Git repository. Source f
 
 ## Evaluation plan and current stage
 
-Local development runs on a **MacBook Air with Apple M4 and 16 GB unified memory**. The local stage is a controlled proof of concept: prepare the `small` subset, verify source IDs and predicates, and run B1–B4 on the same queries before scaling the workload. This limits avoidable download and memory costs while checking correctness. The `medium` and `large` stages are planned for Google Colab or another hosted environment with sufficient RAM and storage. Runtime availability and capacity must be checked before each run. Cross-host latency values will be reported separately, not pooled as if they came from one machine.
+Local development runs on a **MacBook Air with Apple M4 and 16 GB unified memory**. The local stage is a controlled proof of concept: prepare the `small` subset, verify source IDs and predicates, and run B1–B4 on the same queries before scaling the workload. This limits avoidable download and memory costs while checking correctness. The small and medium profiles have been evaluated locally. Further runs can use another environment with sufficient RAM and storage. Runtime availability and capacity must be checked before each run. Cross-host latency values will be reported separately, not pooled as if they came from one machine.
 
 The requested base-vector counts are defined in `configs/profiles.json`:
 
@@ -16,14 +16,14 @@ The requested base-vector counts are defined in `configs/profiles.json`:
 | `glove_100` | 50,000 | 200,000 | 400,000 |
 | `cohere_wikipedia` | 100,000 | 500,000 | 600,000 |
 
-These are planned subset sizes, not completed experiments. The Cohere `simple` configuration lists 646,424 rows in its [official dataset card](https://huggingface.co/datasets/CohereLabs/wikipedia-2023-11-embed-multilingual-v3); the large target is therefore 600,000, leaving room for disjoint query rows. The earlier one-million target cannot be drawn from this same configuration. Prepared base arrays alone are estimated at 0.90 GB, 4.69 GB, and 8.89 GB for small, medium, and large, respectively; queries, indexes, source files, and temporary data add to these figures.
+The table records the configured subset sizes. Small and medium have been evaluated locally. The Cohere `simple` configuration lists 646,424 rows in its [official dataset card](https://huggingface.co/datasets/CohereLabs/wikipedia-2023-11-embed-multilingual-v3); the large target is therefore 600,000, leaving room for disjoint query rows. The earlier one-million target cannot be drawn from this same configuration. Prepared base arrays alone are estimated at 0.90 GB, 4.69 GB, and 8.89 GB for small, medium, and large, respectively; queries, indexes, source files, and temporary data add to these figures.
 
 Progress is checked only after the named artifact and validation exist:
 
 - [x] Four ANN-Benchmarks HDF5 sources downloaded and verified; separate Cohere 10,000-vector pilot extract verified.
 - [x] **Small:** five families evaluated locally with 20 queries and two repetitions across 56 scenarios per family.
 - [x] **Medium:** five families evaluated on the M4 Mac with 10 queries and one repetition across 56 scenarios per family.
-- [ ] **Large:** Deep (5,000,000), SIFT (1,000,000), and GloVe (400,000) evaluated locally with five queries and one repetition. GIST and Cohere remain pending in a suitable hosted environment.
+- [ ] **Large:** outside the current evaluation scope. Earlier partial run records are retained locally for provenance. Their prepared large arrays and masks were removed to recover disk space.
 
 The Cohere 10,000-vector pilot has no query set or benchmark results. It does not complete the `small` stage. Python HTTPS resolution blocked the initial Cohere stream on the local Mac. The successful first-shard acquisition used curl. The suite now has a bounded Parquet preparation path for all profiles. The small and medium outputs were subsequently prepared and evaluated. Mark a stage complete only after recording the run manifest, filtered ground truth, metrics, and execution environment for every dataset in that stage.
 
@@ -85,4 +85,4 @@ The preparer writes `prepared/`, `prepared_medium/`, and `prepared_large/` for t
 
 ## Local evaluation results
 
-The small and medium evaluations cover all five families. Deep, SIFT, and GloVe were also evaluated at their large profile sizes. The complete local records are in the ignored `results/suites/` directories and `results/combined_20261122/`. Their report briefs record query counts, repetitions, limitations, and independent ground-truth spot checks. The remaining two large profiles require additional space or another runtime.
+The small and medium evaluations cover all five families. The current evaluation is consolidated under `results/small_medium/`, with raw records in the ignored `results/suites/` directories. Earlier partial large-profile results remain available for provenance. Their report briefs record query counts, repetitions, limitations, and independent ground-truth spot checks. The current report scope ends at medium.

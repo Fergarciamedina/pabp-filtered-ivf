@@ -1,4 +1,4 @@
-# Initial CPU dependency set; validate and lock versions with the implementation.
+# Runtime dependencies and pinned transitive packages used by dataset tooling.
 numpy==1.26.4
 faiss-cpu==1.8.0
 h5py==3.11.0

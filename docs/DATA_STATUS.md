@@ -1,6 +1,31 @@
-# Local dataset acquisition status
+# Data brief and progress
 
-The data workspace is `project/data/`, a sibling of the Git repository. Source HDF5 files and verification receipts remain local and are excluded from Git. The [main README](../README.md) defines dataset IDs, prepared-array layout, metadata naming, and size profiles.
+The data workspace is `project/data/`, a sibling of the Git repository. Source files, prepared arrays, and verification receipts remain local and are excluded from Git. The [main README](../README.md) defines dataset IDs and file naming; [ATTRIBUTION.md](ATTRIBUTION.md) identifies the original data creators.
+
+## Evaluation plan and current stage
+
+Local development runs on a **MacBook Air with Apple M4 and 16 GB unified memory**. The local stage is a controlled proof of concept: prepare the `small` subset, verify source IDs and predicates, and run B1–B4 on the same queries before scaling the workload. This limits avoidable download and memory costs while checking correctness. The `medium` and `large` stages are planned for Google Colab or another hosted environment with sufficient RAM and storage. Runtime availability and capacity must be checked before each run. Cross-host latency values will be reported separately, not pooled as if they came from one machine.
+
+The requested base-vector counts are defined in `configs/profiles.json`:
+
+| Dataset ID | Small: local target | Medium: hosted target | Large: hosted target |
+| --- | ---: | ---: | ---: |
+| `sift_128` | 100,000 | 500,000 | 1,000,000 |
+| `gist_960` | 100,000 | 500,000 | 1,000,000 |
+| `deep_96` | 100,000 | 1,000,000 | 5,000,000 |
+| `glove_100` | 50,000 | 200,000 | 400,000 |
+| `cohere_wikipedia` | 100,000 | 500,000 | 600,000 |
+
+These are planned subset sizes, not completed experiments. The Cohere `simple` configuration lists 646,424 rows in its [official dataset card](https://huggingface.co/datasets/CohereLabs/wikipedia-2023-11-embed-multilingual-v3); the large target is therefore 600,000, leaving room for disjoint query rows. The earlier one-million target cannot be drawn from this same configuration. Prepared base arrays alone are estimated at 0.90 GB, 4.69 GB, and 8.89 GB for small, medium, and large, respectively; queries, indexes, source files, and temporary data add to these figures.
+
+Progress is checked only after the named artifact and validation exist:
+
+- [x] Four ANN-Benchmarks HDF5 sources downloaded and verified; separate Cohere 10,000-vector pilot extract verified.
+- [ ] **Small:** all five subsets and query sets prepared; B1–B4 benchmark outputs validated on the local Mac.
+- [ ] **Medium:** all five planned subsets prepared and B1–B4 outputs validated in a documented hosted runtime.
+- [ ] **Large:** all five planned subsets prepared and B1–B4 outputs validated in a documented hosted runtime.
+
+The Cohere 10,000-vector pilot has no query set or benchmark results. It does not complete the `small` stage. Python HTTPS resolution blocked the Cohere stream on the local Mac; the bounded first-shard procedure below succeeded. The 100,000-vector Cohere small profile still needs a working local acquisition path or a documented hosted preparation run. Mark a stage complete only after recording the run manifest, filtered ground truth, metrics, and execution environment for every dataset in that stage.
 
 ## Downloaded source files
 
@@ -17,19 +42,19 @@ The Deep and GloVe row counts are the actual HDF5 shapes, rather than the approx
 
 To recheck a local file from the repository root, run `python scripts/verify_source_hdf5.py --dataset sift_128`, substituting one of the four dataset IDs. This reads the whole file for its checksum and does not download or run a benchmark. A checksum mismatch against an existing receipt fails validation.
 
-At completion, `project/data/` occupied approximately 8.14 GiB on disk. The filesystem reported approximately 34.9 GiB available, above the 25 GiB minimum. The downloaded files are original sources only; no subsets, metadata masks, or experimental results have been produced by this acquisition task.
+At completion of the four-file acquisition, `project/data/` occupied approximately 8.14 GiB on disk. The filesystem reported approximately 34.9 GiB available, above the 25 GiB minimum. No HDF5 subsets or experimental results were produced by that acquisition task.
 
 ## Preparation status
 
 | Dataset ID | Small target | Prepared | Metadata masks |
 | --- | ---: | --- | ---: |
-| `sift_128` | 100,000 | No | 0/8 |
+| `sift_128` | 100,000 | Yes: 100,000 base vectors and 100 separate queries; no benchmark yet | 8/8 |
 | `gist_960` | 100,000 | No | 0/8 |
 | `deep_96` | 100,000 | No | 0/8 |
 | `glove_100` | 50,000 | No | 0/8 |
 | `cohere_wikipedia` | 100,000 | Initial 10,000-vector extract only; small profile not prepared | 0/8 |
 
-The existing `scripts/prepare_small.py` reads the HDF5 source URLs through HTTP byte ranges. It does not yet use these local HDF5 copies. Preparing subsets from the local sources requires a separate, explicit preparation step.
+`scripts/prepare_small.py` now uses the local HDF5 source when present. On another machine without the full file, it can request bounded HTTP byte ranges instead. The local path was verified with SIFT: `base.npy` has shape `(100000, 128)`, `queries.npy` has shape `(100, 128)`, and eight metadata masks were written. The prepared manifest records the source SHA-256 and subset rule. No B1–B4 benchmark was run.
 
 ## Cohere initial extract
 

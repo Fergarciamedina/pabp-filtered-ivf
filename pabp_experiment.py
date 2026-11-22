@@ -20,7 +20,7 @@ import faiss
 import h5py
 import numpy as np
 
-PROFILE_COUNTS = {'small': {'sift_128': 100000, 'gist_960': 100000, 'deep_96': 100000, 'glove_100': 50000, 'cohere_wikipedia': 100000}, 'medium': {'sift_128': 500000, 'gist_960': 500000, 'deep_96': 1000000, 'glove_100': 200000, 'cohere_wikipedia': 500000}, 'large': {'sift_128': 1000000, 'gist_960': 1000000, 'deep_96': 5000000, 'glove_100': 400000, 'cohere_wikipedia': 1000000}}
+PROFILE_COUNTS = {'small': {'sift_128': 100000, 'gist_960': 100000, 'deep_96': 100000, 'glove_100': 50000, 'cohere_wikipedia': 100000}, 'medium': {'sift_128': 500000, 'gist_960': 500000, 'deep_96': 1000000, 'glove_100': 200000, 'cohere_wikipedia': 500000}, 'large': {'sift_128': 1000000, 'gist_960': 1000000, 'deep_96': 5000000, 'glove_100': 400000, 'cohere_wikipedia': 600000}}
 
 
 @dataclass

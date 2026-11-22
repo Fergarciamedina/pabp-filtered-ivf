@@ -18,6 +18,6 @@
     "gist_960": 1000000,
     "deep_96": 5000000,
     "glove_100": 400000,
-    "cohere_wikipedia": 1000000
+    "cohere_wikipedia": 600000
   }
 }

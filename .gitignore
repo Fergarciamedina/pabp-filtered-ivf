@@ -1,5 +1,10 @@
 # Local datasets and generated outputs
+/data/
 /results/
+*.hdf5
+*.parquet
+*.npy
+*.npz
 
 # Python and development artifacts
 .venv/

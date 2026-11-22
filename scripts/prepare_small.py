@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 import h5py
 import numpy as np
 
-from prepare_hdf5 import copy_array, sha256
+from prepare_hdf5 import copy_array, prepare_file, sha256
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from pabp.search import make_labels, metadata_filename  # noqa: E402
@@ -309,8 +309,15 @@ def main() -> None:
         if dataset == "cohere_wikipedia":
             prepare_cohere(count, args.queries, args.data_dir)
         else:
-            prepare_hdf5_remote(dataset, count, args.queries, args.data_dir,
-                                int(args.max_transfer_gb * 1e9))
+            source_path = args.data_dir / dataset / "source" / Path(SOURCE_URLS[dataset]).name
+            if source_path.is_file():
+                prepare_file(source_path, destination, dataset, count, args.queries,
+                             METRICS[dataset], SOURCE_URLS[dataset])
+                verify_arrays(destination, count, args.queries, DIMENSIONS[dataset], METRICS[dataset] == "ip")
+                print(f"{dataset}: prepared from verified local HDF5 source", flush=True)
+            else:
+                prepare_hdf5_remote(dataset, count, args.queries, args.data_dir,
+                                    int(args.max_transfer_gb * 1e9))
         prepare_metadata(dataset, count, args.data_dir)
 
 

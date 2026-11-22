@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
 
 import h5py
 import numpy as np
+
+from prepare_hdf5 import sha256
 
 
 SOURCES = {
@@ -18,14 +19,6 @@ SOURCES = {
     "deep_96": ("deep-image-96-angular.hdf5", 96, 1_000_000),
     "glove_100": ("glove-100-angular.hdf5", 100, 400_000),
 }
-
-
-def digest(path: Path) -> str:
-    value = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(8 * 1024 * 1024), b""):
-            value.update(chunk)
-    return value.hexdigest()
 
 
 def main() -> None:
@@ -60,7 +53,7 @@ def main() -> None:
             "source_url": f"https://ann-benchmarks.com/{name}",
             "filename": name,
             "size_bytes": path.stat().st_size,
-            "sha256": digest(path),
+            "sha256": sha256(path),
             "train_shape": list(train.shape),
             "train_dtype": str(train.dtype),
             "test_shape": list(test.shape),
@@ -69,14 +62,14 @@ def main() -> None:
             "validation": "HDF5 open, required shapes, numeric types, sampled finite vectors, local SHA-256",
             "verified_at_utc": datetime.now(timezone.utc).isoformat(),
         }
-    if path == partial:
-        partial.rename(final)
     receipt = directory / (name + ".verification.json")
     if receipt.exists():
         previous = json.loads(receipt.read_text(encoding="utf-8"))
         if previous.get("sha256") != details["sha256"]:
             raise ValueError("Existing verification receipt has a different checksum")
-    else:
+    if path == partial:
+        partial.rename(final)
+    if not receipt.exists():
         receipt.write_text(json.dumps(details, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({key: details[key] for key in ("filename", "size_bytes", "sha256", "train_shape", "test_shape")}, indent=2))
 

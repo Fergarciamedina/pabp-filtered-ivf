@@ -1,91 +1,54 @@
 # Experimental protocol
 
-## Research question
+Under which combinations of filter selectivity, metadata distribution, block size, and IVF search depth does PABP reduce enough search work to justify its construction, storage, and query overhead?
 
-Under which combinations of filter selectivity, metadata distribution, and block size do conservative categorical summaries reduce filtered IVF search work enough to justify construction, memory, and query-time overhead?
+## Methods
 
-## Search methods
-
-All methods receive the same query vector, categorical equality predicate, and requested result count `k = 10`.
+All four methods use the same indexed vectors, queries, Boolean predicate mask, distance metric, and requested result count `k = 10`. IVF methods share the same trained index and use the same `nprobe` within a scenario.
 
 | ID | Method | Operation |
 | --- | --- | --- |
-| B1 | Exact pre-filter | Compute distances to every eligible vector and return the exact nearest `k`. This is the filtered ground truth. |
-| B2 | IVF post-filter | Retrieve a fixed number of unfiltered candidates, then retain eligible IDs. |
-| B3 | FAISS bitmap filter | Scan selected IVF lists with `IDSelectorBitmap` eligibility checks. |
-| B4 | PABP | Check a categorical-presence summary for each block, skip impossible blocks, then check metadata and compute distances for eligible vectors in surviving blocks. |
+| B1 | Exact pre-filter | Score every eligible vector and return the exact filtered top 10. |
+| B2 | IVF post-filter | Request a fixed budget of unfiltered FAISS candidates, then retain eligible IDs. |
+| B3 | FAISS bitmap filter | Apply `IDSelectorBitmap` while scanning the probed lists. |
+| B4 | PABP | Check whether each block can match, skip impossible blocks, and check individual IDs in surviving blocks. |
 
-PABP divides each IVF list into consecutive blocks of at most `block_size` vectors without changing centroid assignments. Summaries must be conservative: a block may be skipped only if no contained record can satisfy the predicate. B3 and B4 may return the same neighbors under equivalent IVF settings; PABP's proposed benefit is fewer individual eligibility checks or less traversal work, not a presumed recall gain.
+PABP keeps the original FAISS IVF assignments and list order. Its summary is one Boolean per block for the active predicate. When B3 and B4 visit the same lists, the conservative summary preserves the eligible candidate set. The returned top 10 can differ at ties or because FAISS and NumPy compute scores with different floating-point arithmetic. The runner records the proportion of identical B3/B4 ID sets and checks that returned IDs are unique, in bounds, and eligible. See [attribution and related work](ATTRIBUTION.md).
 
-## Stages and completion criteria
+## Configured experiment
 
-| Stage | Inputs | Required output and check |
-| --- | --- | --- |
-| 1. Data preparation | Downloaded vectors and queries | Typed vectors, stable IDs, dimensions, distance metric, source URL, subset rule, and checksum; no dataset files committed |
-| 2. Metadata and ground truth | Prepared vectors and fixed seed | Saved labels for each selectivity and distribution; exact filtered top-10 IDs recomputed for each predicate |
-| 3. Index construction | Prepared vectors and index parameters | Shared IVF assignments, FAISS index, PABP block summaries, build time, and measured memory usage |
-| 4. Search evaluation | Identical queries, labels, and index settings | Per-query results and timings for B1–B4, including valid-result counts and search-work counters |
-| 5. Analysis | Raw per-query records | Aggregate tables and figures with quality and cost reported together; explain observed trade-offs |
+- Dataset sizes come from [profiles.json](../configs/profiles.json). SIFT and GIST use squared L2 distance. Deep, GloVe, and Cohere use inner product on unit-normalized vectors.
+- The seed is 42. Independent random masks sample exactly the rounded eligible count without replacement. Correlated masks select a prefix ranked by projection onto a seeded direction in vector space. The masks depend on base vectors and the seed.
+- The benchmark evaluates 50%, 10%, 1%, and 0.1% selectivity for each distribution. It records the actual eligible count.
+- The default `nlist` is 128. The suite sweeps `nprobe` over 4, 8, and 16, block size over 32, 64, and 128, and the B2 candidate budget over 100, 1,000, and 10,000.
+- The reference case uses `nprobe=8`, `block_size=64`, and `candidate_budget=100`. The default anchored grid changes one parameter at a time and includes the reference case once per predicate. This gives 56 scenarios per dataset and profile. The full factorial grid gives 216 and measures interactions among those three parameters.
+- Each scenario uses the first 100 held-out queries, warms up each method on the first five, and records three timed repetitions. The order of B2–B4 rotates across queries and repetitions. FAISS uses one thread. The runner defaults common BLAS thread controls to one when the environment does not set them and records their values.
 
-The final reproducibility entry point should run these stages in order from configuration files. It must record the resolved configuration, dependency versions, hardware, and random seed with every run. A small deterministic fixture should verify block-pruning correctness before large benchmark runs.
+Edit [experiment.json](../configs/experiment.json) or pass a JSON file with top-level overrides to the runner. Each overridden sweep must contain its anchor value. The suite plan records the resolved settings, workload sizes, scenarios, code hash, and execution environment.
 
-## Experimental variables
+## Ground truth and timing
 
-- Run profiles: `small`, `medium`, and `large` have per-family target counts in `configs/profiles.json`. These are requested subset sizes, not a claim that every source contains enough accessible vectors. A run must fail clearly when the requested count cannot be obtained; it must never silently substitute a smaller sample.
-- Dataset families: SIFT-128, GIST-960, Deep-96, GloVe-100, and Cohere Wikipedia embeddings. Record the actual vector dimension, source version, subset size, and metric for each downloaded variant. Do not infer these from the family name.
-- Predicate selectivity: 50%, 10%, 1%, and 0.1% of the indexed vectors, with actual eligible counts recorded.
-- Metadata distribution: independent random labels and a documented vector-correlated assignment. The correlated construction must use only base-vector structure and must not inspect evaluation queries or ground-truth neighbors.
-- IVF parameters: `nlist` and `nprobe`; use identical trained centroids and probed lists for comparable methods where technically possible.
-- PABP parameter: `block_size`. Record the block-size grid before comparing performance.
-- Fixed candidate budget for B2, query sample, random seed, number of timed repetitions, and thread count.
+B1 recomputes exact filtered neighbors for each dataset, size, and predicate. Its returned IDs and timing samples are reused across the search parameter settings that share that workload and predicate. The raw CSV associates each sample with its query and repetition. When comparing scenarios, identical B1 rows are referenced measurements from the same work and are not independent observations. A resumed suite may recompute B1 samples or build timings for remaining scenarios.
 
-All methods within an experiment must use the same dataset subset, query vectors, predicate labels, ID mapping, and distance metric. Record any implementation difference that prevents a direct comparison.
-
-## Measurements
+The B3 and B4 latency measurements include their production search work. The extra centroid lookup used to count the probed search space runs after timing. Build times are measured separately from query timings. The timed calls operate on an existing predicate mask, bitmap, or block summary. Their construction costs are recorded separately.
 
 | Metric | Definition |
 | --- | --- |
-| Filtered Recall@10 | Fraction of exact eligible top-10 IDs returned; report how queries with fewer than ten eligible vectors are handled. |
-| Result completeness | Number of valid returned IDs divided by `min(k, eligible_count)`; report zero-eligible queries separately. |
-| p50 and p95 latency | Median and 95th percentile of full filtered query time, including summary and eligibility checks. |
-| QPS | Completed queries divided by measured search time for a specified execution mode. |
-| IDs examined | Number of records considered for eligibility or candidate processing, with method-specific counting rules stated. |
-| Blocks skipped | PABP blocks proven unable to satisfy the predicate, reported as count and fraction of visited blocks. |
-| Build time and memory | IVF and PABP construction times, process peak RSS, and separately labeled Python block-structure estimates. Native FAISS memory and isolated PABP overhead still require more precise instrumentation. |
+| Filtered Recall@10 | Returned IDs that occur in B1's exact results, divided by `min(10, eligible_count)`. |
+| Completeness | Number of valid returned IDs divided by the same denominator. Empty predicates are trivially satisfied and recorded with recall and completeness of 1. Exclude them when interpreting retrieval quality. |
+| p50 and p95 latency | Percentiles of timed calls in milliseconds, including all recorded repetitions. |
+| Sequential QPS | Timed calls divided by summed search latency. |
+| IDs examined | B1 uses eligible vector count. B2 reports returned candidates tested against the predicate. B3 estimates membership checks from the lengths of the probed lists. B4 reports individual records examined in surviving blocks. B2's count excludes IVF scan work. |
+| Block skip fraction | B4 skipped blocks divided by visited blocks across all timed calls. |
+| Build time | FAISS index, list ID extraction, bitmap setup, and PABP summary construction are reported separately. |
+| Memory | Process peak RSS is cumulative within a runner invocation. Reported bitmap bytes, copied list ID arrays, Python block structure estimates, and ideal packed summary size describe different allocations. These figures do not isolate incremental native memory. |
 
-Save raw per-query measurements and return IDs before aggregation. Report recall and completeness alongside latency. For B3 and PABP, distinguish algorithmic work counters from wall-clock time because FAISS uses optimized native code while the prototype may run in Python.
+In the paired comparison CSV, `p50_speedup_b3_over_b4` above 1 means lower B4 median latency. Interpret ratios alongside recall, completeness, checks avoided, and skipped blocks. A B2 budget change affects B2. A block-size change affects B4. The other methods are recorded with those scenarios for comparison.
 
-## Reproducibility record
+## Data preparation and run evidence
 
-Every published result should identify the dataset source and checksum, subset selection, preprocessing, metadata assignment and seed, exact ground-truth procedure, dependency versions, host CPU and RAM, thread count, index parameters, candidate budget, block size, repetitions, and aggregation method. Results must come from measured runs; planned values and theoretical skip probabilities are not measurements.
+The local MacBook Air uses the small profile as a proof of concept. Medium and large runs are planned for Colab or an adequately sized hosted runtime. Prepare and execute one family at a time. Keep datasets outside Git and copy results from hosted storage after the run. The checkout's current acquisition and evaluation checklist is in [DATA_STATUS.md](DATA_STATUS.md).
 
-## Data and execution plan
+ANN-Benchmarks source queries are selected from the `test` split. Cohere uses a fixed query prefix of the last pinned Simple English shard and a base prefix from the preceding shards. This keeps queries disjoint from the index and fixed as the base grows. Source IDs, array checksums, dimensions, and metrics are recorded in the prepared manifest. The 10,000-vector Cohere pilot remains a separate acquisition artifact.
 
-Raw vectors are needed to run an experiment, but the complete upstream collection is not required when a documented subset can be read selectively. Keep datasets in `project/data/`, outside the Git repository. Four ANN-Benchmarks HDF5 source files are already present locally. The small-profile preparer uses those local copies when present, or bounded HTTP byte ranges on another machine. Cohere's planned small profile uses a pinned stream; its verified 10,000-vector pilot is a separate extract with no queries. A manifest records source identity, revision or HTTP validators, selection rule, actual counts and dimension, metric, normalization, and prepared-file SHA-256 checksums. Do not store dataset bytes or private tokens in Git. See [DATA_STATUS.md](DATA_STATUS.md) for the stage checklist and [ATTRIBUTION.md](ATTRIBUTION.md) for data and method credit.
-
-Approximate float32 base-vector storage for the proposed profile counts is 0.90 GB (small), 4.69 GB (medium), and 8.89 GB (large) with 1,024-dimensional Cohere vectors. The large Cohere target is 600,000 because the selected `simple` configuration contains 646,424 rows. These totals exclude source files, queries, indexes, temporary copies, metadata, and result artifacts. They are capacity estimates, not measured experiment results. Prepare one family at a time; keep the subsets nested so smaller profiles reuse prefixes of the same prepared vector array rather than duplicating all vectors.
-
-The five small subsets are planned for the 16 GB Apple M4 MacBook Air, one family at a time, as a local proof of concept. Medium and large profiles are planned for Google Colab or another hosted environment after verifying its RAM and storage capacity. The range reader rejects servers that do not support byte ranges before a full HDF5 download can begin; Cohere uses a pinned Simple English revision and a disjoint query slice from the same stream. The actual Cohere dimension is validated as 1024. No real-data B1–B4 run has been recorded yet, so none of the three profile stages is marked complete.
-
-The benchmark runner accepts dataset and results roots through `PABP_DATA_DIR` and `PABP_RESULTS_DIR`, so the same code can run with local paths or mounted cloud storage. The generated standalone `pabp_experiment.py` provides the same runner in one file for Colab; the README contains a single input cell. Export `raw.csv`, `summary.csv`, `summary.md`, and `run.json` from each completed run. Save large vectors in mounted storage rather than the temporary Colab working directory. A dedicated Colab notebook and automated experiment grid remain to be implemented.
-
-In Colab, mount Drive, place or clone this repository at `/content/drive/MyDrive/pabp-filtered-ivf`, and keep prepared arrays under `/content/drive/MyDrive/pabp-data/<dataset_id>/prepared/`. If the GitHub repository is private, use an authenticated clone or upload a code archive; do not place an access token in a notebook. Then run these cells:
-
-```python
-from google.colab import drive
-drive.mount("/content/drive")
-```
-
-```bash
-%cd /content/drive/MyDrive/pabp-filtered-ivf
-%pip install -r requirements.txt
-%env PABP_DATA_DIR=/content/drive/MyDrive/pabp-data
-%env PABP_RESULTS_DIR=/content/drive/MyDrive/pabp-results
-!python scripts/run_benchmark.py --profile large --dataset sift_128 --metric l2 --queries 20
-```
-
-Check available RAM before choosing a profile. A large profile may exceed a particular Colab runtime even when its prepared vector file fits on Drive; FAISS also holds an index in memory and the runner computes exact filtered ground truth. Keep `run.json` and the three result tables, which are small enough to review independently of the data. A controlled comparison must use matching profile, queries, metadata seed, and parameters across methods and hosts; latency from different hardware should not be pooled.
-
-The raw CSV consumed by `scripts/summarize.py` requires the following columns: `profile`, `dataset`, `vector_count`, `method`, `distribution`, `selectivity`, `nlist`, `nprobe`, `block_size`, `candidate_budget`, `run_id`, `recall_at_10`, `completeness`, `latency_ms`, `ids_examined`, and `blocks_skipped`. Use an empty string for a parameter that does not apply to a method. Each row represents one timed query. Additional columns may record query ID, returned IDs, eligible count, build time, and memory. The summarizer reports sequential QPS from the sum of per-query latencies; it does not claim concurrent throughput.
-
-The current runner rejects a scenario with fewer than ten eligible vectors, rather than assigning a misleading Recall@10 value to an empty or undersized ground-truth set. Its intended selectivity grid and profile sizes leave at least 50 eligible vectors. Record rejected scenarios and their eligible counts separately if a future grid explores smaller samples or more restrictive predicates.
+A scenario directory appears once its raw CSV, summaries, and run manifest have been written. Resume with the saved suite name, code, settings, inputs, and comparable runtime. Use separate run IDs for different machines and report latency by host. To analyze a partial run, use the export stage and retain the completion count in `analysis.md`.

@@ -26,17 +26,20 @@ def copy_array(source: h5py.Dataset, destination: Path, count: int, normalize: b
     for start in range(0, count, 4096):
         end = min(start + 4096, count)
         block = np.asarray(source[start:end], dtype=np.float32)
+        if not np.isfinite(block).all():
+            raise ValueError("Source contains non-finite vectors")
         if normalize:
             norms = np.linalg.norm(block, axis=1, keepdims=True)
-            if np.any(norms == 0):
-                raise ValueError("Cosine preparation found a zero-length vector")
+            if not np.isfinite(norms).all() or np.any(norms == 0):
+                raise ValueError("Cosine preparation found an invalid vector norm")
             block /= norms
         target[start:end] = block
     target.flush()
 
 
 def prepare_file(source: Path, destination: Path, dataset: str, vectors: int,
-                 queries: int, metric: str, source_url: str) -> None:
+                 queries: int, metric: str, source_url: str,
+                 expected_dimension: int | None = None) -> None:
     if vectors < 1 or queries < 1:
         raise ValueError("Vector and query counts must be positive")
     if destination.exists():
@@ -50,6 +53,8 @@ def prepare_file(source: Path, destination: Path, dataset: str, vectors: int,
         base, query_array = handle["train"], handle["test"]
         if base.ndim != 2 or query_array.ndim != 2 or base.shape[1] != query_array.shape[1]:
             raise ValueError("Train and test arrays need matching vector dimensions")
+        if expected_dimension is not None and base.shape[1] != expected_dimension:
+            raise ValueError("Source dimension does not match the registered dataset")
         if len(base) < vectors or len(query_array) < queries:
             raise ValueError("Source has fewer vectors or queries than requested")
         temporary.mkdir(parents=True)

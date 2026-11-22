@@ -36,6 +36,6 @@ Source acknowledgments do not establish a common license for every underlying da
 
 ## Software and assistance
 
-The principal libraries are [NumPy](https://numpy.org/), [FAISS](https://github.com/facebookresearch/faiss), [h5py](https://www.h5py.org/), [Hugging Face Datasets](https://huggingface.co/docs/datasets/), and [Apache Arrow / PyArrow](https://arrow.apache.org/docs/python/). Version pins, including selected transitive packages, are in `requirements.txt`. Their authors retain credit for these libraries; the repository contains calls to them, not copies of their implementations.
+The principal libraries are [NumPy](https://numpy.org/), [FAISS](https://github.com/facebookresearch/faiss), [h5py](https://www.h5py.org/), and [Apache Arrow / PyArrow](https://arrow.apache.org/docs/python/). Source acquisition uses [curl](https://curl.se/) and the Colab cell uses [Astral uv](https://docs.astral.sh/uv/guides/scripts/) for Python and dependency setup. Version pins are in `requirements.txt`. Their authors retain credit for these libraries; the repository contains calls to them, not copies of their implementations.
 
 OpenAI Codex assisted with repository organization, preparation scripts, documentation, and implementation review. The project author remains responsible for verifying code behavior, source attribution, experimental results, and conclusions.

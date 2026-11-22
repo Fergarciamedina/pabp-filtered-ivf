@@ -1,0 +1,13 @@
+{
+  "selectivities": [0.5, 0.1, 0.01, 0.001],
+  "distributions": ["random", "correlated"],
+  "nlist": 128,
+  "nprobes": [4, 8, 16],
+  "block_sizes": [32, 64, 128],
+  "candidate_budgets": [100, 1000, 10000],
+  "anchor": {"nprobe": 8, "block_size": 64, "candidate_budget": 100},
+  "queries": 100,
+  "repetitions": 3,
+  "warmup": 5,
+  "seed": 42
+}

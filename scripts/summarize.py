@@ -25,6 +25,7 @@ GROUP_COLUMNS = (
 VALUE_COLUMNS = ("recall_at_10", "completeness", "latency_ms", "ids_examined", "blocks_skipped")
 SUMMARY_COLUMNS = GROUP_COLUMNS + (
     "queries",
+    "timed_searches",
     "mean_recall_at_10",
     "mean_completeness",
     "p50_latency_ms",
@@ -32,6 +33,7 @@ SUMMARY_COLUMNS = GROUP_COLUMNS + (
     "qps_sequential",
     "mean_ids_examined",
     "mean_blocks_skipped",
+    "block_skip_fraction",
 )
 
 
@@ -71,7 +73,8 @@ def summarize(rows: list[dict[str, str]]) -> list[dict[str, str | int | float]]:
             raise ValueError(f"Non-positive latency in group {key}")
         record: dict[str, str | int | float] = dict(zip(GROUP_COLUMNS, key))
         record.update(
-            queries=len(group),
+            queries=len({row["query_id"] for row in group}) if "query_id" in group[0] else len(group),
+            timed_searches=len(group),
             mean_recall_at_10=sum(values["recall_at_10"]) / len(group),
             mean_completeness=sum(values["completeness"]) / len(group),
             p50_latency_ms=percentile(latency, 50),
@@ -80,6 +83,8 @@ def summarize(rows: list[dict[str, str]]) -> list[dict[str, str | int | float]]:
             mean_ids_examined=sum(values["ids_examined"]) / len(group),
             mean_blocks_skipped=sum(values["blocks_skipped"]) / len(group),
         )
+        visited = sum(int(row.get("blocks_visited", 0) or 0) for row in group)
+        record["block_skip_fraction"] = sum(values["blocks_skipped"]) / visited if visited else ""
         output.append(record)
     return output
 
@@ -92,7 +97,9 @@ def write_outputs(records: list[dict[str, str | int | float]], output_dir: Path)
         writer.writeheader()
         writer.writerows(records)
 
-    columns = ("profile", "dataset", "method", "selectivity", "queries", "mean_recall_at_10", "p50_latency_ms", "p95_latency_ms", "qps_sequential")
+    columns = ("profile", "dataset", "method", "selectivity", "queries", "timed_searches",
+               "mean_recall_at_10", "mean_completeness", "p50_latency_ms", "p95_latency_ms",
+               "qps_sequential", "mean_ids_examined", "block_skip_fraction")
     lines = ["# Measured search results", "", "| " + " | ".join(columns) + " |", "| " + " | ".join("---" for _ in columns) + " |"]
     for record in records:
         cells = [f"{record[column]:.4f}" if isinstance(record[column], float) else str(record[column]) for column in columns]

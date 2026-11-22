@@ -2,7 +2,7 @@
 
 Predicate-Aware Block Pruning (PABP) adds conservative categorical-presence summaries to fixed-size blocks within FAISS IVF lists. A filtered query skips a block only when its summary proves that no contained vector is eligible. The experiment compares exact pre-filtering (B1), fixed-budget IVF post-filtering (B2), FAISS `IDSelectorBitmap` filtering (B3), and PABP (B4) using identical vectors, queries, predicates, and search settings.
 
-The four methods and the single-scenario runner are implemented. No approved real-data benchmark result is included yet. The small-profile dataset preparer is implemented but has not reached the external dataset servers from the current environment. Local synthetic checks verify execution and B3/B4 result agreement; they are not research findings.
+The four methods and the single-scenario runner are implemented. Four original ANN-Benchmarks HDF5 sources have been downloaded and verified locally. They are source files, not prepared subsets, and no approved real-data benchmark result is included yet. Local synthetic checks verify execution and B3/B4 result agreement; they are not research findings.
 
 ## Repository and data boundaries
 
@@ -15,13 +15,13 @@ project/
 │   ├── docs/EXPERIMENTS.md        Evaluation protocol and metric definitions
 │   ├── pabp_experiment.py         Standalone runner for Colab
 │   ├── requirements.txt           Pinned Python dependencies
-│   ├── scripts/                   Preparation, execution, and summarization commands
+│   ├── scripts/                   Preparation, source verification, execution, and summarization commands
 │   ├── src/pabp/                  Modular search implementation
 │   └── results/                   Generated results; ignored by Git
 └── data/                          Local dataset workspace; outside Git
 ```
 
-Dataset bytes, metadata masks, caches, and indexes never belong in Git. The repository includes instructions and manifests so another machine can recreate them. `results/` contains measured outputs and is ignored by Git until results are reviewed for publication.
+Dataset bytes, metadata masks, caches, and indexes never belong in Git. The repository includes instructions and manifests so another machine can recreate them. `results/` contains measured outputs and is ignored by Git until results are reviewed for publication. The four downloaded source files are listed with exact sizes, shapes, and SHA-256 checksums in [DATA_STATUS.md](docs/DATA_STATUS.md).
 
 ## What the small profile means
 
@@ -35,15 +35,18 @@ The **small** profile is an exact, fixed subset size per family, not a statement
 | `glove_100` | 50,000 | 100 | cosine via normalized inner product | 20.0 MB | [ANN-Benchmarks GloVe](https://ann-benchmarks.com/glove-100-angular.hdf5) |
 | `cohere_wikipedia` | 100,000 | 1024 | cosine via normalized inner product | 409.6 MB | [Cohere Wikipedia, Simple English](https://huggingface.co/datasets/CohereLabs/wikipedia-2023-11-embed-multilingual-v3) |
 
-The five base arrays total approximately **903.2 MB** in float32 before `.npy` headers, queries, metadata, indexes, and results. These are calculated storage estimates, not measured download sizes. The HDF5 source files are much larger; the small-profile preparer requests only needed byte ranges and refuses a server response that would download a complete source file. Cohere uses a pinned dataset revision and streaming. Source size, transferred bytes, and source identity are recorded when available.
+The five base arrays total approximately **903.2 MB** in float32 before `.npy` headers, queries, metadata, indexes, and results. These are calculated storage estimates, not measured download sizes. The four downloaded HDF5 source files are much larger. The existing small-profile preparer still requests byte ranges from the source URLs; it does not yet read the local HDF5 copies. Cohere uses a pinned dataset revision and streaming. Source size, transferred bytes, and source identity are recorded when available.
 
-Only the small profile is authorized for local preparation now. `medium` and `large` remain in `configs/profiles.json` as future plans; this preparation command never downloads or builds them.
+Only the small profile is configured for local preparation now. Full HDF5 source downloads do not create any prepared size profile. `medium` and `large` remain in `configs/profiles.json` as future plans; the preparation command never builds them.
 
 ## Dataset directory contract
 
 ```text
 project/data/<dataset_id>/
-├── prepared/
+├── source/                  Downloaded ANN-Benchmarks HDF5 sources; four families only
+│   ├── <source-name>.hdf5
+│   └── <source-name>.hdf5.verification.json
+├── prepared/                Created by a separate preparation step
 │   ├── base.npy              float32 array, shape (N, d)
 │   ├── queries.npy           float32 array, shape (100, d)
 │   ├── manifest.json         source, subset rule, dimensions, metric, checksums
@@ -59,7 +62,9 @@ Metadata files contain boolean eligibility masks with one value per base vector.
 
 Each `manifest.json` records source URL or repository revision, source selection rule, actual counts and dimension, distance metric, normalization, and SHA-256 checksums for prepared arrays. HDF5 range access records source size, ETag, last-modified value, byte count, and request count; a full source checksum is unavailable without downloading the full source. Cohere records the pinned revision, configuration, split, and source-ID file checksums. A manifest describes preparation; it does not contain experimental results.
 
-Preparation validates array shape, dtype, finite values, and unit norm for cosine workloads before publishing a `prepared/` directory. Partial writes remain in `prepared.partial/` for inspection and are never presented as valid data. Existing prepared files and user files are not overwritten. The preparer checks that combined local data and results stay below **20 GB** and that at least **25 GB** remain free before each family. Datasets are processed sequentially. It creates no full local HDF5 archive; the Cohere streaming cache is placed under the data root and removed only after successful verification.
+Preparation validates array shape, dtype, finite values, and unit norm for cosine workloads before publishing a `prepared/` directory. Partial writes remain in `prepared.partial/` for inspection and are never presented as valid data. Existing prepared files and user files are not overwritten. The preparer checks that combined local data and results stay below **20 GB** and that at least **25 GB** remain free before each family. Datasets are processed sequentially. It creates no additional full HDF5 archive; the Cohere streaming cache is placed under the data root and removed only after successful verification.
+
+The four local HDF5 source files can be checked independently with `python scripts/verify_source_hdf5.py --dataset <dataset_id>`. This verifies source integrity only; it does not prepare a subset or execute a benchmark. Their validation results and current preparation state are recorded in [DATA_STATUS.md](docs/DATA_STATUS.md).
 
 ## Prepare only small subsets
 

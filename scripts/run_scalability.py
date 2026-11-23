@@ -9,6 +9,7 @@ from pathlib import Path
 from shutil import disk_usage
 import tempfile
 import uuid
+from contextlib import contextmanager
 
 # Set thread limits before loading NumPy or FAISS.
 for variable in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS',
@@ -17,7 +18,10 @@ for variable in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'VECLIB_MAXIMUM_THRE
 
 from benchmark_cases import (add_paths, checked_run_id, environment, execute_cases,
                            load_workload, validate_measurement_options, validate_scenario)
+import numpy as np
+
 from prepare_datasets import COHERE_SHARD_BYTES, DIMENSIONS, METRICS
+from prepare_hdf5 import sha256
 from provenance import source_fingerprint
 from experiment_suite import create_scenarios, export_suite
 from runtime_resources import available_ram_bytes, require_disk, require_memory, required_ram_bytes
@@ -47,6 +51,8 @@ def resolve_workloads(datasets, sizes, caps, scenarios):
 
 
 def required_stage_bytes(dataset, count, queries, reserve):
+    if dataset == 'local':
+        return reserve
     shard = max(COHERE_SHARD_BYTES) if dataset == 'cohere_wikipedia' else 0
     return int((count + queries) * DIMENSIONS[dataset] * 4 * 1.1) + shard + reserve
 
@@ -57,7 +63,7 @@ def fit_workloads(plan, args):
     selected, skipped = [], []
     for workload in plan['requested_workloads']:
         dataset, count = workload['dataset'], workload['base_count']
-        memory_need = required_ram_bytes(count, DIMENSIONS[dataset])
+        memory_need = required_ram_bytes(count, dataset_dimension(args, dataset))
         disk_need = required_stage_bytes(dataset, count, args.queries, int(args.min_local_free_gb * GB))
         if memory_need > ram or disk_need > free:
             skipped.append({**workload, 'required_ram_bytes': memory_need, 'required_disk_bytes': disk_need})
@@ -71,6 +77,49 @@ def fit_workloads(plan, args):
         'case_count': sum(work['cases'] for work in selected),
         'resource_snapshot': {'available_ram_bytes': ram, 'local_free_bytes': free},
     }
+
+
+def dataset_dimension(args, dataset):
+    return args.local_base.shape[1] if dataset == 'local' else DIMENSIONS[dataset]
+
+
+def load_local_arrays(args, parser):
+    if args.download or args.dataset:
+        parser.error('Use local file paths or the named dataset acquisition options')
+    for attr in ('base', 'queries_file'):
+        path = getattr(args, attr)
+        if path.suffix.lower() != '.npy':
+            parser.error(f'Expected a .npy matrix at {path}')
+    base = np.load(args.base, mmap_mode='r', allow_pickle=False)
+    queries = np.load(args.queries_file, mmap_mode='r', allow_pickle=False)
+    if any(a.ndim != 2 or a.dtype != np.float32 or not all(a.shape) for a in (base, queries)):
+        parser.error('Local benchmark files must be nonempty 2-D float32 matrices')
+    if base.shape[1] != queries.shape[1]:
+        parser.error('Local base and query dimensions must match')
+    if args.queries > len(queries):
+        parser.error('The query matrix has fewer rows than the configured query count')
+    return base, queries[:args.queries]
+
+
+@contextmanager
+def stage_workload(args, dataset, count):
+    if dataset == 'local':
+        base, queries = args.local_base[:count], args.local_queries
+        for matrix in (base, queries):
+            for start in range(0, len(matrix), 4096):
+                if not np.isfinite(matrix[start:start + 4096]).all():
+                    raise ValueError('Local benchmark vectors must be finite')
+        yield base, queries, {
+            'base_file': str(args.base.resolve()), 'query_file': str(args.queries_file.resolve()),
+            'queries_sha256': prefix_checksums(queries, [len(queries)])[len(queries)],
+            'dataset_manifest': {'base_sha256': args.local_input['base_file_sha256']},
+        }
+        return
+    sources = ensure_sources(args.source_root, dataset, count, args.download,
+                             int(args.min_source_free_gb * GB))
+    with tempfile.TemporaryDirectory(prefix=f'pabp-{dataset}-', dir=args.work_dir) as work:
+        prepared = stage_arrays(dataset, count, args.queries, sources, Path(work))
+        yield load_workload(prepared, dataset, count, args.queries, METRICS[dataset])
 
 
 def run(args, plan, root, run_id):
@@ -90,12 +139,8 @@ def run(args, plan, root, run_id):
         require_disk(args.work_dir, required_stage_bytes(dataset, max_count, args.queries,
                                                          int(args.min_local_free_gb * GB)))
         # Check memory again after a restart. The plan keeps its originally selected N values.
-        require_memory(max_count, DIMENSIONS[dataset])
-        sources = ensure_sources(args.source_root, dataset, max_count, args.download,
-                                 int(args.min_source_free_gb * GB))
-        with tempfile.TemporaryDirectory(prefix=f'pabp-{dataset}-', dir=args.work_dir) as work:
-            prepared = stage_arrays(dataset, max_count, args.queries, sources, Path(work))
-            full, queries, info = load_workload(prepared, dataset, max_count, args.queries, METRICS[dataset])
+        require_memory(max_count, dataset_dimension(args, dataset))
+        with stage_workload(args, dataset, max_count) as (full, queries, info):
             prefix_hashes = prefix_checksums(full, [item['base_count'] for item in workloads])
             scores = metadata_scores(full, distributions, args.seed)
             predicates = root / 'predicates' / dataset
@@ -113,7 +158,8 @@ def run(args, plan, root, run_id):
                 }
                 print(f'{dataset}: N={count:,}, queries={len(queries)}, repetitions={args.repetitions}', flush=True)
                 execute_cases(args, dataset, scenarios, root / 'cases' / size_name / dataset,
-                              predicates / size_name, run_id, host, (full[:count], queries, prefix_info))
+                              predicates / size_name, run_id, host, (full[:count], queries, prefix_info),
+                              metric=workload['metric'])
                 state['completed'].append(key)
                 save_json(status_file, state)
             del full, queries, scores
@@ -126,7 +172,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     add_paths(parser)
     parser.add_argument('--work-dir', type=Path, default=Path(tempfile.gettempdir()))
-    parser.add_argument('--dataset', nargs='+', choices=DIMENSIONS, default=list(DIMENSIONS))
+    parser.add_argument('--dataset', nargs='+', choices=DIMENSIONS)
+    parser.add_argument('--base', type=Path, help='Local base vectors as a 2-D float32 .npy matrix')
+    parser.add_argument('--queries', dest='queries_file', type=Path, help='Local queries as a 2-D float32 .npy matrix')
+    parser.add_argument('--metric', choices=('l2', 'ip'), help='Distance or similarity for local input')
     parser.add_argument('--sizes', nargs='+', type=int, help='Desired base counts')
     parser.add_argument('--config', type=Path, default=ROOT / 'configs/scalability.json')
     parser.add_argument('--run-id', default='scalability')
@@ -165,14 +214,32 @@ def main():
         setattr(args, key, config[key])
     validate_measurement_options(args)
     scenarios = create_scenarios(config)
-    datasets = list(dict.fromkeys(args.dataset))
-    requested = resolve_workloads(datasets, sizes, caps, scenarios)
+    local = (args.base, args.queries_file, args.metric)
+    if any(local) and not all(local):
+        parser.error('Local benchmarking requires --base, --queries and --metric')
+    if all(local):
+        args.local_base, args.local_queries = load_local_arrays(args, parser)
+        if max(sizes) > len(args.local_base):
+            parser.error('A requested indexed count exceeds the local base. Set --sizes to available counts.')
+        args.local_input = {'base_file_sha256': sha256(args.base), 'queries_file_sha256': sha256(args.queries_file),
+                            'dimension': args.local_base.shape[1]}
+        datasets = ['local']
+        requested = []
+        for count in sorted(set(sizes)):
+            for scenario in scenarios:
+                validate_scenario(scenario, count)
+            requested.append({'dataset': 'local', 'base_count': count, 'metric': args.metric, 'cases': len(scenarios)})
+    else:
+        datasets = list(dict.fromkeys(args.dataset or DIMENSIONS))
+        requested = resolve_workloads(datasets, sizes, caps, scenarios)
     plan = {
         'schema_version': 5, 'pabp_variant': 'categorical', 'design': 'nested_source_prefixes',
         'code_sha256': source_fingerprint(), 'settings': config, 'scenarios': scenarios,
         'requested_sizes': sorted(set(sizes)), 'family_caps': caps, 'datasets': datasets,
         'requested_workloads': requested, 'requested_case_count': sum(x['cases'] for x in requested),
     }
+    if all(local):
+        plan['local_input'] = args.local_input
     if os.environ.get('PABP_BUNDLED_REVISION'):
         plan['git_revision'] = os.environ['PABP_BUNDLED_REVISION']
     if args.stage == 'plan':

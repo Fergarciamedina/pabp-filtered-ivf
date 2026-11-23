@@ -249,9 +249,11 @@ def audit_exact(base, query, eligible, metric, observed):
         raise ValueError("Independent float64 ground truth check failed")
 
 
-def execute_cases(args, dataset, scenarios, output_root, predicate_dir, run_id, host, workload):
+def execute_cases(args, dataset, scenarios, output_root, predicate_dir, run_id, host, workload, *, metric=None):
     base, queries, data_info = workload
-    count, metric = len(base), METRICS[dataset]
+    count = len(base)
+    if metric is None:
+        metric = METRICS[dataset]
     prefix_sha = data_info["base_sha256"]
     pending = defaultdict(list)
     resume_masks = {}

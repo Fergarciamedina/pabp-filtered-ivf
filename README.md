@@ -20,9 +20,37 @@ python -m pip install -r requirements-analysis.txt
 PYTHONPATH=src python -m unittest discover -s tests
 ```
 
+## Query your own data
+
+Install the importable library with `python -m pip install -e .`. Build the index once from a vector matrix and a category per row, then pass one query vector or a batch of query vectors.
+
+```python
+import numpy as np
+from pabp import PABPIndex
+
+vectors = np.column_stack((np.arange(9), np.zeros(9))).astype(np.float32)
+categories = ["CT", "MRI", "CT", "MRI", "MRI", "MRI", "MRI", "MRI", "CT"]
+index = PABPIndex(vectors, categories, nlist=1, block_size=3)
+result, = index.search([0, 0], ["CT"], k=2, nprobe=1)
+print(result.ids, result.scores, result.blocks_skipped)
+# [0, 2] [0.0, 4.0] 1
+```
+
+For local files, give the query script a Parquet table with vector and category columns or a NumPy matrix with a row-aligned metadata CSV. Use the analysis dependencies above for Parquet support.
+
+```bash
+python scripts/query_pabp.py --data images.parquet --queries queries.npy \
+  --vector-column embedding --category-column modality --id-column image_id \
+  --allowed CT --k 10 --output hits.jsonl
+```
+
+Each JSON line contains the result IDs and scores for one query. The library accepts up to 64 distinct category values in one column. [File formats and output schema](docs/REPRODUCIBILITY.md#local-query-inputs)
+
 ## Run the benchmark
 
-Keep one retained source per dataset. Place source files under `data/<dataset_id>/source/` or set `--data-dir` to an existing source store. The following example runs the validation protocol for SIFT at two indexed counts. `--download` fetches missing sources into the store.
+For a local dataset, pass `--base`, `--queries`, `--metric` and `--sizes` to the evaluation runner. Use the audit and visualization scripts to inspect its measurements. [Local evaluation](docs/REPRODUCIBILITY.md#evaluate-local-vectors)
+
+To reproduce the published dataset protocol, keep one retained source per dataset. Place source files under `data/<dataset_id>/source/` or set `--data-dir` to an existing source store. The following example runs the validation protocol for SIFT at two indexed counts. `--download` fetches missing sources into the store.
 
 ```bash
 python scripts/run_scalability.py --stage plan
@@ -35,7 +63,7 @@ python scripts/visualize_results.py --suite results/suites/sift_validation
 
 The full protocol uses 100k, 250k, 500k, and 1M indexed vectors per family, with Cohere capped at 600k. It uses 100 fixed held-out queries and three timed repetitions at every size within each family. Use the full defaults with `--stage run` and a fresh run ID, or select **Run all** in the [Colab CPU notebook](notebooks/filtered_search_colab.ipynb). [Reproduction and resume](docs/REPRODUCIBILITY.md)
 
-For user-supplied vectors, `scripts/search_custom_data.py` accepts float32 NumPy matrices for base and query vectors and an optional category column or predicate mask. [Custom vector example](docs/REPRODUCIBILITY.md#custom-vectors)
+For a four-method comparison at one size with your own categories or predicate mask, use [search_custom_data.py](scripts/search_custom_data.py).
 
 ## Study materials
 
@@ -43,6 +71,7 @@ For user-supplied vectors, `scripts/search_custom_data.py` accepts float32 NumPy
 | --- | --- |
 | [System design](docs/SYSTEM_DESIGN.md) | Block pruning architecture and software components |
 | [Experimental protocol](docs/EXPERIMENTS.md) | Controlled variables, timing boundaries and metric definitions |
+| [Algorithm and metric formulas](docs/FORMULAS.md) | Filtered ranking, pruning, latency, quality and work calculations |
 | [Measurements](docs/RESULTS.md) | Evaluation coverage, four-method tables, SVG figures and correctness audit |
 | [Attribution](docs/ATTRIBUTION.md) | Related work, dataset provenance and software credits |
 | [Search implementation](src/pabp/categorical_blocks.py) | Categorical summary construction and PABP query processing |

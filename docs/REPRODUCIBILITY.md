@@ -45,3 +45,38 @@ python scripts/search_custom_data.py --base /path/to/base.npy --queries /path/to
 ```
 
 Use `--categories` for an integer NumPy array with one category ID in `[0, 63]` per base row and `--allowed-categories` for the matching IDs. Alternatively, pass `--mask` with one Boolean per indexed row. The default predicate uses a ranked synthetic selection. The command saves per-query measurements and input checksums.
+
+## Local query inputs
+
+| Input | Format |
+| --- | --- |
+| `--data` | A 2-D `.npy` matrix, or a `.parquet` table with an embedding column and a category column |
+| `--metadata` | For a NumPy base, a `.csv` with one row per base vector in the same order |
+| `--queries` | A 1-D `.npy` query, a 2-D `.npy` batch, or a `.parquet` table with one embedding per row |
+| `--category-column` | Name of the metadata column, for example `modality`. Default is `category`. |
+| `--id-column` | Optional column of unique text or integer IDs in the base Parquet table or metadata CSV |
+| `--allowed` | One category value or a list of values combined by OR, for example `CT MRI` |
+| `--metric` | `l2` for squared Euclidean distance or `ip` for inner product |
+
+Base and query vectors must have the same dimension. The reader validates the supported file extensions, columns, equal-length vectors and alignment. The index validates finite numeric coordinates and converts them to float32. A category can use an existing application column and is encoded internally. Export a table from a vector database to Parquet to use it as input.
+
+```bash
+python scripts/query_pabp.py --data base.npy --metadata metadata.csv \
+  --queries queries.npy --category-column modality --id-column image_id --allowed CT
+```
+
+The script prints one JSON record per query, or writes JSON Lines to a new path supplied with `--output`. Fields include `query_index`, zero-based base row `ids`, aligned `scores`, `ids_examined` and `blocks_skipped`. If an ID column is supplied, `external_ids` contains the corresponding source IDs. Queries with no matches return empty arrays. In Python, keep the base matrix fixed while using the index and call `search` again to reuse the index with a different predicate.
+
+## Evaluate local vectors
+
+Use the same base and queries to run B1–B4 over a list of indexed counts. Supply local, two-dimensional float32 NumPy matrices. This mode memory-maps local inputs, uses the project's seeded predicate generation to control selectivity, and reuses the same query prefix at each size. Choose counts available in the base and a configuration whose query count fits your query matrix.
+
+```bash
+python scripts/run_scalability.py --stage run --run-id local_validation \
+  --base base.npy --queries queries.npy --metric l2 --sizes 100000 250000 \
+  --config configs/scalability_validation.json
+python scripts/audit_results.py --suite results/suites/local_validation
+python scripts/visualize_results.py --suite results/suites/local_validation
+```
+
+For cosine similarity, normalize the base and queries to unit norm before using `ip`. Use [search_custom_data.py](../scripts/search_custom_data.py) for a one-size comparison with actual category labels or a supplied eligibility mask. [Measurement formulas](FORMULAS.md)

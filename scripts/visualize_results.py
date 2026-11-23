@@ -21,7 +21,7 @@ METHODS = {
 }
 DATASETS = {
     'sift_128': 'SIFT', 'gist_960': 'GIST', 'deep_96': 'Deep',
-    'glove_100': 'GloVe', 'cohere_wikipedia': 'Cohere Wikipedia',
+    'glove_100': 'GloVe', 'cohere_wikipedia': 'Cohere Wikipedia', 'local': 'Local dataset',
 }
 MEASURES = (
     ('mean_recall_at_10', 'Filtered Recall@10', 'recall', False),
@@ -88,8 +88,9 @@ def plot_scaling(rows, distribution, selectivity, output):
         fig, grid = plt.subplots(2, 3, figsize=(9.3, 5.8), sharey=True, layout='constrained')
         lines = {}
         split_hosts = False
-        for ax, (dataset, title) in zip(grid.flat, DATASETS.items()):
-            ax.set_title(title)
+        families = [dataset for dataset in DATASETS if any(row['dataset'] == dataset for row in rows)]
+        for ax, dataset in zip(grid.flat, families):
+            ax.set_title(DATASETS[dataset])
             ax.set_xlabel('Indexed vectors (thousands)')
             ax.grid(alpha=.2)
             if log:
@@ -107,7 +108,8 @@ def plot_scaling(rows, distribution, selectivity, output):
                     line, = ax.plot([n / 1000 for n in x], y, marker='o', color=color, label=name)
                     lines[method] = line
                 split_hosts |= len(groups) > 1
-        grid[1, 2].set_axis_off()
+        for ax in list(grid.flat)[len(families):]:
+            ax.set_axis_off()
         grid[1, 2].legend(lines.values(), [METHODS[m][0] for m in lines], loc='center', frameon=False,
                           title='Separate curves by host' if split_hosts else None)
         fig.suptitle(f'{distribution.capitalize()} metadata · {100 * selectivity:g}% selectivity')

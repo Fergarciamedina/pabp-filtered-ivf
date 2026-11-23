@@ -7,6 +7,22 @@
 
 The validation uses the reusable categorical-bitset implementation and the same queries at both indexed counts within each dataset family. The measurements describe the validated workloads. Eight timed calls per method and scenario limit the precision of p95 latency. The full campaign is required for conclusions about performance at higher indexed counts. [Evaluation protocol](EXPERIMENTS.md)
 
+## Measured parameter coverage
+
+The measured-scenarios CSV has one row per completed scenario and includes the case path. Its 560 rows come from the B3–B4 measurements for the local campaign. The measurements were made using revision `a537a5d`. [Measured scenarios](../results_published/scalability_validation/measured_scenarios.csv)
+
+| Parameter | Value and number of measured scenarios |
+| --- | --- |
+| Indexed vectors | 100,000 (280), 250,000 (280) |
+| Distribution | Random (280), correlated (280) |
+| Selectivity | 50%, 10%, 1%, 0.1% (140 each) |
+| `nprobe` | 4 (80), 8 (400), 16 (80) |
+| Block size | 32 (80), 64 (400), 128 (80) |
+| B2 candidate budget | 100 (400), 1,000 (80), 10,000 (80) |
+| IVF lists | 128 (560) |
+
+For each dataset, size, distribution and selectivity, seven cases vary one of three parameters around the reference values. That gives $5\times2\times2\times4\times7=560$ cases. The reference-comparison CSV below keeps the anchor cases. The local `suite_summary.csv` contains all 2,240 method summaries. [Experimental design](EXPERIMENTS.md) · [Measurement formulas](FORMULAS.md)
+
 ## Four-method comparison
 
 Each cell is **filtered Recall@10 / median latency in milliseconds**. This slice uses 250,000 indexed vectors, random metadata, 1% selectivity, `nprobe=8`, `block_size=64` and a B2 candidate budget of 100.

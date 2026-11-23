@@ -48,6 +48,8 @@ The seed is 42. For random metadata, each source-order ID receives a seeded rand
 
 Use [scalability.json](../configs/scalability.json) for the full protocol or pass `--sizes` to change the indexed counts. The plan records the resolved settings, workload sizes, scenarios, and code hash.
 
+See the [measured parameter coverage](RESULTS.md#measured-parameter-coverage) for the values actually tested. The [algorithm and measurement formulas](FORMULAS.md) give the precise calculations.
+
 ## Ground truth and timing
 
 B1 recomputes exact filtered neighbors for each dataset, size, and predicate. Its returned IDs and timing samples are reused across the search parameter settings that share that workload and predicate. The raw CSV associates each sample with its query and repetition. When comparing scenarios, treat matching B1 rows as repeated references to the same observations. A resumed suite may recompute B1 samples or build timings for remaining scenarios.

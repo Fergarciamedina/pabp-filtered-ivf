@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pabp-filtered-ivf"
+version = "0.1.0"
+description = "Predicate-aware block pruning for filtered IVF search"
+requires-python = ">=3.10"
+dependencies = ["numpy==1.26.4", "faiss-cpu==1.8.0", "packaging==24.2"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

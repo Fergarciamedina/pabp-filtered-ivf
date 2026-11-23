@@ -15,9 +15,8 @@ The experiments ran on an Apple M4 MacBook Air with 16 GB unified memory. Both p
 | --- | --- | --- | ---: | ---: |
 | Local small | SIFT, GIST, Deep, GloVe, Cohere | 50,000–100,000 | 280 | 300 |
 | Local scale | SIFT, Deep, GloVe | 1,000,000 each | 168 | 300 |
-| Hosted scale | GIST and Cohere remain pending at target size | 1,000,000 and 600,000 | — | — |
 
-All local categorical runs use 100 queries, three repetitions, and five warm-up queries. PABP and FAISS bitmap returned identical ID sets in all 134,400 paired searches. Offline checks recalculated recall and completeness for all 537,600 measured searches. The runner independently checked the first B1 query in float64 for each workload and predicate. The [audit records](../results_published/categorical/correctness_audits.json) and [resolved plans](../results_published/categorical/run_plans.json) identify the evidence.
+These earlier categorical runs use 100 queries, three repetitions, and five warm-up queries. PABP and FAISS bitmap returned identical ID sets in all 134,400 paired searches. Offline checks recalculated recall and completeness for all 537,600 measured searches. The runner independently checked the first B1 query in float64 for each workload and predicate. The [audit records](../results_published/categorical/correctness_audits.json) and [resolved plans](../results_published/categorical/run_plans.json) identify the evidence.
 
 | Profile | Four methods (2×2) | Recall by family (2×3) | Latency by family (2×3) |
 | --- | --- | --- | --- |
@@ -27,6 +26,19 @@ All local categorical runs use 100 queries, three repetitions, and five warm-up 
 [Categorical measurements](../results_published/categorical/measurements.csv) include the full sweeps. [Reference subset](../results_published/categorical/reference_comparison.csv) includes both distributions and all selectivities. The images use the reference settings and random metadata. Construction time, serialized IVF bytes, bitmap size, category and summary array bytes, copied IDs, and process peak RSS appear separately in the measured CSV. Peak RSS covers the entire worker process and includes memory used during validation.
 
 The historical results below use the original active-mask implementation and smaller query samples. Compare effect sizes within a run or use a matched rerun for latency differences between implementations.
+
+## Scaling by indexed vector count
+
+| Run | Status | Counts per family | Queries × repetitions | Scenarios |
+| --- | --- | --- | ---: | ---: |
+| Categorical prefix validation | Completed locally on Apple M4 | 100k and 250k, all five families | 4 × 2 | 560 |
+| Categorical prefix campaign | Pending on Colab CPU | 100k, 250k, 500k, and 1M. Cohere caps at 600k. | 100 × 3 | 1,120 planned |
+
+In the local validation, each family used the same query checksum at both sizes. All 4,480 B3–B4 paired searches returned identical ID sets. The offline auditor recalculated recall and completeness from 17,920 raw measurements. The runner independently checked the first B1 query in float64 for 80 distinct dataset, size, distribution, and selectivity combinations. In the resume test, both missing scenarios were recreated at the correct prefix and 558 completed scenario manifests remained byte-identical. [Validation record](../results_published/scalability_validation/audit.json)
+
+Use the full prefix campaign to estimate scaling trends. The validation used eight measured calls per method and scenario, so it offers limited evidence about latency percentiles. Compare timing curves within a CPU and platform group. The historical measurements retain their original query sample, predicate assignment, and PABP implementation. [Reproduction workflow](REPRODUCIBILITY.md)
+
+The validation comparison table covers all four methods, both metadata distributions, and all four selectivities at the reference settings. The 2×3 figures use random metadata and 1% selectivity. [Comparison CSV](../results_published/scalability_validation/reference_comparison.csv) · [Recall by N](../results_published/scalability_validation/recall_by_n.svg) · [Median latency by N](../results_published/scalability_validation/latency_by_n.svg)
 
 ## Historical four-method comparison
 
@@ -44,6 +56,8 @@ Each cell below shows **Recall@10 / median latency in milliseconds**. The table 
 | Medium | Deep | 1.00 / 0.831 | 0.08 / 0.455 | 0.95 / 0.120 | 0.95 / 0.349 |
 | Medium | GloVe | 1.00 / 0.131 | 0.07 / 0.138 | 0.45 / 0.027 | 0.45 / 0.086 |
 | Medium | Cohere | 1.00 / 2.146 | 0.12 / 2.201 | 0.85 / 0.136 | 0.85 / 0.325 |
+
+[Historical active-mask results brief](../results_published/HISTORICAL_MASK_RESULTS.md)
 
 At this reference setting, B3 and B4 have the same recall in each table row. B2 uses a fixed candidate budget of 100, so filtering can leave too few eligible candidates. This table alone does not establish results for other candidate budgets.
 
@@ -93,4 +107,4 @@ python scripts/visualize_results.py
 python scripts/visualize_results.py --input results_published/categorical/measurements.csv --output results_published/categorical
 ```
 
-The script reads the published measurements and creates the reference CSV and three figures per profile. The historical experiments were executed with Git commit `cff7474` and the settings in `configs/local_evaluation.json` and `configs/medium_evaluation.json`. Raw per-query records and original run manifests remain in the original experiment workspace and are not included in the published repository.
+The script reads the published measurements and creates a reference CSV and three figures per profile. For a completed prefix campaign, `plot_scalability.py` draws 2×3 SVG comparisons across sizes and all four methods. The historical experiments were executed with Git commit `cff7474` and the settings in `configs/local_evaluation.json` and `configs/medium_evaluation.json`. Raw per-query records and original run manifests remain in the original experiment workspace and are not included in the published repository.

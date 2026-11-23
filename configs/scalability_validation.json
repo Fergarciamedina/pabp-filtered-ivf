@@ -1,0 +1,7 @@
+{
+  "sizes": [100000, 250000],
+  "queries": 4,
+  "warmup": 1,
+  "repetitions": 2,
+  "seed": 42
+}

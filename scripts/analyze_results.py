@@ -29,6 +29,8 @@ settings = plan['settings']
 anchor = [row for row in pairs if all(int(row[key]) == value for key, value in settings['anchor'].items())]
 assert len(anchor) == len(settings['selectivities']) * len(settings['distributions']) * len(plan['workloads'])
 raw_checks = 0
+paired_checks = 0
+identical_pairs = 0
 summaries = {(row['case'], row['method']): row for row in rows}
 for pair in pairs:
     case = root / pair['case']
@@ -42,8 +44,12 @@ for pair in pairs:
     assert len(groups) == meta['query_count'] * meta['repetitions'], case
     target = min(10, meta['eligible_count'])
     recomputed = defaultdict(list)
+    identical = 0
     for group in groups.values():
         assert set(group) == {'exact_prefilter', 'ivf_postfilter', 'faiss_bitmap', 'pabp'}, case
+        bitmap_ids = set(json.loads(group['faiss_bitmap']['returned_ids']))
+        pabp_ids = set(json.loads(group['pabp']['returned_ids']))
+        identical += bitmap_ids == pabp_ids
         truth = set(json.loads(group['exact_prefilter']['returned_ids']))
         assert len(truth) == target, case
         for row in group.values():
@@ -55,6 +61,10 @@ for pair in pairs:
             assert isclose(float(row['completeness']), completeness, abs_tol=1e-12), case
             recomputed[row['method']].append((recall, completeness))
             raw_checks += 1
+    assert identical == meta['b3_b4_matching_id_sets'], case
+    assert int(meta.get('b3_b4_equivalent_scores', identical)) == len(groups) == meta['b3_b4_comparisons'], case
+    paired_checks += len(groups)
+    identical_pairs += identical
     for method, values in recomputed.items():
         summary = summaries[(pair['case'], method)]
         for metric, observations in zip(('mean_recall_at_10', 'mean_completeness'), zip(*values)):
@@ -91,9 +101,14 @@ for pair in anchor:
         if len(actual) != len(expected) or not np.allclose(expected, actual, rtol=1e-5, atol=1e-6):
             raise ValueError(f'Independent exact ground-truth check failed: {case}')
         checked += 1
-    assert int(meta.get('b3_b4_equivalent_scores', meta['b3_b4_matching_id_sets'])) == int(meta['b3_b4_comparisons'])
 
-(root / 'correctness_audit.json').write_text(json.dumps({'cases': len(pairs), 'method_summaries': len(rows), 'independent_exact_checks': checked, 'recall_completeness_rows_checked': raw_checks, 'b3_b4_nonidentical_cases': sum(float(r['matching_id_set_fraction']) < 1 for r in pairs)}, indent=2) + '\n')
+audit = {
+    'cases': len(pairs), 'method_summaries': len(rows), 'independent_exact_checks': checked,
+    'recall_completeness_rows_checked': raw_checks,
+    'b3_b4_pairs_checked': paired_checks, 'b3_b4_identical_id_sets': identical_pairs,
+    'b3_b4_nonidentical_cases': sum(float(r['matching_id_set_fraction']) < 1 for r in pairs),
+}
+(root / 'correctness_audit.json').write_text(json.dumps(audit, indent=2) + '\n')
 if args.check_only:
     print(f'Audited {len(pairs)} scenarios and recomputed {raw_checks:,} recall and completeness rows.')
     sys.exit(0)

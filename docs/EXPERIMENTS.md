@@ -1,13 +1,16 @@
 # Experimental protocol
 
-Under which combinations of filter selectivity, metadata distribution, block size, and IVF search depth does PABP reduce enough search work to justify its construction, storage, and query overhead?
+Under which combinations of filter selectivity, metadata distribution, indexed vector count, block size, and IVF search depth does PABP reduce enough search work to justify its construction, storage, and query overhead?
 
 ## Workflow
 
 ```mermaid
 flowchart LR
-    DATA["Real dataset vectors"] --> INDEX["Shared IVF index"]
-    META["Seeded eligibility masks"] --> METHODS["B1, B2, B3, B4"]
+    DATA["Source vectors"] --> PREFIX["First N rows"]
+    PREFIX --> INDEX["Shared IVF index"]
+    PREFIX --> META["Seeded eligibility masks"]
+    PREFIX --> METHODS["B1, B2, B3, B4"]
+    META --> METHODS
     INDEX --> METHODS
     QUERY["Held-out queries"] --> METHODS
     METHODS --> RESULTS["Recall + latency + work"]
@@ -23,20 +26,27 @@ All four methods use the same indexed vectors, queries, Boolean predicate mask, 
 | B1 | Exact pre-filter | Score every eligible vector and return the exact filtered top 10. |
 | B2 | IVF post-filter | Request a fixed budget of unfiltered FAISS candidates, then retain eligible IDs. |
 | B3 | FAISS bitmap filter | Apply `IDSelectorBitmap` while scanning the probed lists. |
-| B4 | PABP | Test categorical presence or an active-mask summary per block, skip impossible blocks, and check IDs in surviving blocks. |
+| B4 | PABP | Test each block’s categorical bitset, skip incompatible blocks, and check IDs in surviving blocks. |
 
 PABP keeps the original FAISS IVF assignments and list order. The historical `mask` version uses one Boolean per block for the active predicate. The `categorical` version builds a 64-bit category presence summary per block and reuses it across predicates for the indexed category column. [System design](SYSTEM_DESIGN.md) When B3 and B4 visit the same lists, the conservative summary preserves the eligible candidate set. The returned top 10 can differ at ties or because FAISS and NumPy compute scores with different floating-point arithmetic. The runner records the proportion of identical B3/B4 ID sets and checks that returned IDs are unique, in bounds, and eligible. See [attribution and related work](ATTRIBUTION.md).
 
-## Configured experiment
+## Scaling protocol
 
-- Dataset sizes come from [profiles.json](../configs/profiles.json). SIFT and GIST use squared L2 distance. Deep, GloVe, and Cohere use inner product on unit-normalized vectors.
-- The seed is 42. Independent random masks sample exactly the rounded eligible count without replacement. Correlated masks select a prefix ranked by projection onto a seeded direction in vector space. The masks depend on base vectors and the seed. For the categorical comparison, joint mask membership becomes one category per vector, preserving the eligible IDs in every original predicate.
-- The benchmark evaluates 50%, 10%, 1%, and 0.1% selectivity for each distribution. It records the actual eligible count.
-- The default `nlist` is 128. The suite sweeps `nprobe` over 4, 8, and 16, block size over 32, 64, and 128, and the B2 candidate budget over 100, 1,000, and 10,000.
-- The reference case uses `nprobe=8`, `block_size=64`, and `candidate_budget=100`. The default anchored grid changes one parameter at a time and includes the reference case once per predicate. This gives 56 scenarios per dataset and profile. The full factorial grid gives 216 and measures interactions among those three parameters.
-- The default configuration requests 100 held-out queries, five warm-up queries, and three timed repetitions. The published small run used 20 queries, two warm-up queries, and two repetitions. The published medium run used 10 queries, one warm-up query, and one repetition. The order of B2–B4 rotates across queries and repetitions. FAISS uses one thread. The runner defaults common BLAS thread controls to one when the environment does not set them and records their values.
+| Variable | Full protocol |
+| --- | --- |
+| Indexed count `N` | 100k, 250k, 500k, 1M. Cohere caps at 600k. |
+| Held-out queries | Same 100 source query rows at every `N` within each family. Five warm-up queries and three timed repetitions. |
+| Filter selectivity | 50%, 10%, 1%, 0.1% for random and vector-correlated metadata. |
+| IVF | 128 lists, rebuilt for each `N` with the same seed and training rule. Sweep `nprobe` over 4, 8, and 16. |
+| PABP | Block size 32, 64, or 128. |
+| B2 | Candidate budget 100, 1,000, or 10,000. |
+| Distance | Squared L2 for SIFT and GIST. Inner product on unit-normalized vectors for Deep, GloVe, and Cohere. |
 
-Edit [experiment.json](../configs/experiment.json) or pass a JSON file with top-level overrides to the runner. Each overridden sweep must contain its anchor value. The suite plan records the resolved settings, workload sizes, scenarios, code hash, and execution environment.
+The reference scenario uses `nprobe=8`, `block_size=64`, and `candidate_budget=100`. The anchored sweep changes one parameter at a time. It includes the reference once per predicate, for 56 scenarios per family and indexed count. B2–B4 order rotates across queries and repetitions. FAISS and the common BLAS thread controls use one thread in the scaling runner.
+
+The seed is 42. For random metadata, each source-order ID receives a seeded random score. For correlated metadata, a seeded direction assigns each vector a projection score. For each `N`, eligible IDs are the lowest-ranked `round(N × selectivity)` IDs among the first `N` rows. A stable ordering resolves equal scores by source ID. Scores remain fixed as the prefix grows. Eligibility can change when the rank threshold changes. The eight masks combine into categorical encodings that preserve exact membership, and the same masks are shared by all four methods.
+
+Use [scalability.json](../configs/scalability.json) for the full protocol or pass `--sizes` to change the indexed counts. The plan records the resolved settings, workload sizes, scenarios, and code hash. The historical profiles used their original mask generation. Their timings remain in [results](RESULTS.md) with the applicable query and repetition counts.
 
 ## Ground truth and timing
 
@@ -59,7 +69,7 @@ In the paired comparison CSV, `p50_speedup_b3_over_b4` above 1 means lower B4 me
 
 ## Data preparation and run evidence
 
-The MacBook Air was used for the historical small and medium profiles and for separate categorical runs. The scale profile targets one million vectors for four families and 600,000 for Cohere. [Reproduction workflow](REPRODUCIBILITY.md) Prepare and execute one family at a time. Keep datasets outside Git and copy results from hosted storage after the run. The checkout's current acquisition and evaluation checklist is in [DATA_STATUS.md](DATA_STATUS.md).
+The MacBook Air was used for the historical profiles and local validation of the scaling protocol at 100k and 250k. The full protocol is configured for a Colab CPU runtime. The runner stages one family at a time. See the [dataset inventory](DATA_STATUS.md) and [reproduction workflow](REPRODUCIBILITY.md).
 
 ANN-Benchmarks source queries are selected from the `test` split. Cohere uses a fixed query prefix of the last pinned Simple English shard and a base prefix from the preceding shards. This keeps queries disjoint from the index and fixed as the base grows. Source IDs, array checksums, dimensions, and metrics are recorded in the prepared manifest. Cohere vectors and queries are precomputed source embeddings.
 

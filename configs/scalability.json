@@ -1,0 +1,8 @@
+{
+  "sizes": [100000, 250000, 500000, 1000000],
+  "family_caps": {"cohere_wikipedia": 600000},
+  "queries": 100,
+  "warmup": 5,
+  "repetitions": 3,
+  "seed": 42
+}

@@ -24,6 +24,12 @@ def reference(row):
             and int(row['block_size']) == 64 and int(row['candidate_budget']) == 100)
 
 
+def profile_order(name):
+    if name.startswith('n') and name[1:].isdigit():
+        return 1, int(name[1:])
+    return 0, ('small', 'medium', 'large', 'scale').index(name)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--input', type=Path, default=Path('results_published/measurements.csv'))
@@ -34,7 +40,7 @@ def main():
     selected = [row for row in rows if reference(row)]
     index = {(row['profile'], row['dataset'], row['distribution'], float(row['selectivity']), row['method']): row
              for row in selected}
-    profiles = sorted({row['profile'] for row in selected}, key=('small', 'medium', 'large', 'scale').index)
+    profiles = sorted({row['profile'] for row in selected}, key=profile_order)
     datasets = {profile: [dataset for dataset in DATASETS if any(
         key[:2] == (profile, dataset) for key in index)] for profile in profiles}
     expected = {(profile, dataset, distribution, selectivity, method)
@@ -107,7 +113,7 @@ def main():
                        and ('pabp_variant' in rows[0] or field not in categorical_fields))
         writer = csv.DictWriter(output, fieldnames=fields, extrasaction='ignore', lineterminator='\n')
         writer.writeheader()
-        writer.writerows(sorted(selected, key=lambda r: (r['profile'], r['dataset'], r['distribution'],
+        writer.writerows(sorted(selected, key=lambda r: (profile_order(r['profile']), r['dataset'], r['distribution'],
                                                         -float(r['selectivity']), list(METHODS).index(r['method']))))
     for file in figures.glob('*.svg'):
         file.write_text('\n'.join(line.rstrip() for line in file.read_text().splitlines()) + '\n')

@@ -77,7 +77,7 @@ def export_suite(root: Path, plan: dict) -> None:
                    "base_sha256", "queries_sha256", "metadata_sha256", "pabp_variant",
                    "faiss_serialized_bytes", "pabp_summary_bytes", "pabp_category_bytes",
                    "category_metadata_seconds", "b3_b4_equivalent_scores", "runtime_cpu",
-                   "runtime_session", "runtime_platform")
+                   "runtime_session", "runtime_platform", "base_hash_scope", "predicate_model")
     key_fields = ("profile", "dataset", "vector_count", "distribution", "selectivity", "nlist",
                   "nprobe", "block_size", "candidate_budget", "run_id")
     for case_manifest in sorted(root.glob("cases/*/*/*/run.json")):
@@ -129,8 +129,8 @@ def export_suite(root: Path, plan: dict) -> None:
         f"The run contains **{len(summary)} method summaries**.", "",
         "See [suite summary](suite_summary.csv), [paired B3–B4 comparisons](b3_b4_comparison.csv), "
         "and [plan](plan.json). The comparison below uses the shared reference settings.", "",
-        "| Profile | Dataset | Distribution | Selectivity | B3 recall | B4 recall | B3/B4 p50 | ID checks avoided | Blocks skipped |",
-        "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Dataset | N | Distribution | Selectivity | B3 recall | B4 recall | B3/B4 p50 | ID checks avoided | Blocks skipped |",
+        "| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for row in pairs:
         if all(row[key] == value for key, value in anchor.items()):
@@ -139,7 +139,7 @@ def export_suite(root: Path, plan: dict) -> None:
             reduction_text = f"{reduction:.1%}" if reduction != "" else "—"
             skipped_text = f"{float(skipped):.1%}" if skipped != "" else "—"
             lines.append(
-                f"| {row['profile']} | {row['dataset']} | {row['distribution']} | {row['selectivity']:.1%} "
+                f"| {row['dataset']} | {row['vector_count']:,} | {row['distribution']} | {row['selectivity']:.1%} "
                 f"| {float(row['mean_recall_b3']):.4f} | {float(row['mean_recall_b4']):.4f} "
                 f"| {row['p50_speedup_b3_over_b4']:.3f}× | {reduction_text} | {skipped_text} |"
             )

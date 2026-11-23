@@ -280,14 +280,17 @@ def audit_exact(base, query, eligible, metric, observed):
         raise ValueError("Independent float64 ground truth check failed")
 
 
-def execute_cases(args, profile, dataset, scenarios, output_root, run_id, host, resume=False):
+def execute_cases(args, profile, dataset, scenarios, output_root, run_id, host, resume=False,
+                  workload=None):
     count = getattr(args, "resolved_count", None) or profile_counts()[profile][dataset]
     variant = getattr(args, "pabp_variant", "categorical")
     from runtime_resources import require_memory
     require_memory(count, DIMENSIONS[dataset])
     metric = METRICS[dataset]
-    prepared = prepared_path(args.data_dir, dataset, profile)
-    base, queries, data_info = load_workload(prepared, dataset, count, args.queries, metric)
+    if workload is None:
+        prepared = prepared_path(args.data_dir, dataset, profile)
+        workload = load_workload(prepared, dataset, count, args.queries, metric)
+    base, queries, data_info = workload
     pending = defaultdict(list)
     resume_masks = {}
     code_sha = source_fingerprint()

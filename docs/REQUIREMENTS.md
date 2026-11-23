@@ -1,13 +1,13 @@
 # Research requirements and status
 
-The evaluation preserves historical small and medium runs and has separate categorical bitset runs. The instructor's general dataset section requires five approved families. A separate final report section mentions at least three. The stricter five-family requirement guides this evaluation.
+The evaluation preserves the historical small and medium runs, earlier categorical bitset measurements, and local validation of the indexed-count protocol. The instructor's general dataset section requires five approved families. A separate final report section mentions at least three. The stricter five-family requirement guides this evaluation.
 
 | Requirement | Current evidence | Remaining work |
 | --- | --- | --- |
 | Filtered vector indexing and selectivity | PABP and B1–B3 are implemented. Both profiles cover four selectivities and random and correlated synthetic predicates. | Distinguish the historical and categorical implementations when reporting costs. |
-| Five approved dataset families | SIFT, GIST, Deep, GloVe, and Cohere are represented at both selected sizes. | The five families appear in Appendix B. Scale runs for GIST and Cohere remain pending. |
+| Five approved dataset families | SIFT, GIST, Deep, GloVe, and Cohere are represented at both selected sizes. | The full matched prefix campaign remains pending on Colab CPU. |
 | At least two meaningful baselines | Exact pre-filtering, IVF post-filtering, and FAISS bitmap filtering were evaluated with PABP. | Select report-ready comparisons from [RESULTS.md](RESULTS.md), alongside recall and completeness. |
-| Quantitative evaluation across parameters | 560 scenarios cover the two profiles, five families, two metadata distributions, four selectivities, and parameter sweeps. A separate categorical evaluation adds 448 scenarios. The repository includes summary CSVs, tables, and figures. Original per-query records and manifests remain with the experiment artifacts. | Interpret the measured results and select representative configurations for the report. |
+| Quantitative evaluation across parameters | 560 scenarios cover the two profiles, five families, two metadata distributions, four selectivities, and parameter sweeps. Earlier categorical runs add 448 scenarios. The indexed-count validation adds 560 scenarios across five families and two sizes. The repository includes summary CSVs, tables, figures, and the validation audit. Original per-query records and manifests remain with the experiment artifacts. | Interpret the measured results and select representative configurations for the report. |
 | Correctness and ground truth | B1 produces exact filtered neighbors. B3 and B4 returned identical sets in the recorded categorical runs. The auditor verified recall and completeness from raw IDs. | State the scope of these checks and the treatment of numerical ties. |
 | Recall and performance | Recall, completeness, p50/p95 latency, sequential QPS, build times, block skipping, and work estimates were recorded. | Discuss query-sample limitations and method-specific counting rules. Peak RSS is process-wide, not isolated index memory. Categorical runs record serialized IVF bytes and auxiliary payload sizes. Direct distance counts are outside the current measurement set. |
 | Six-page ACM report | A preliminary results brief and figures are available in the repository. | Write and format the report in the official ACM proceedings template, no more than six pages excluding references. Review presentation and language. |
@@ -15,7 +15,7 @@ The evaluation preserves historical small and medium runs and has separate categ
 | Original implementation figure | An implementation diagram is in [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). | SVG is available for inclusion when writing the report. |
 | Analysis and lessons | Quantitative CSVs and preliminary tables are available. | Explain observed trade-offs, limitations, unexpected results, and 2–4 evidence-supported technical lessons. |
 | Contribution table | Required for team projects. | Include a contribution table if the submission is a team project. |
-| GitHub and reproducibility | Repository contains source, dependencies, setup, preparation and benchmark scripts, and usage instructions. | Local staging and resume were exercised. Authenticated Colab execution is pending. Include the repository link in the final report. Docker or an automated installer is recommended by the guidelines. |
+| GitHub and reproducibility | Repository contains source, dependencies, setup, preparation and benchmark scripts, and usage instructions. | Local staging and resume were exercised. Execute the authenticated Colab campaign with the full query protocol. Include the repository link in the final report. Docker or an automated installer is recommended by the guidelines. |
 | Final presentation | Results and the proposed method are available as inputs. | Prepare a presentation of approximately ten minutes and no more than eight slides, subject to instructor updates. Include problem, solution, implementation, evaluation, and trade-offs. |
 
 ## Evidence locations

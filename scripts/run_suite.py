@@ -54,12 +54,13 @@ def suite_plan(args, config: dict) -> dict:
     datasets = list(dict.fromkeys(args.dataset))
     workloads = []
     for profile, dataset in itertools.product(profiles, datasets):
-        count = profile_counts()[profile][dataset]
+        target = profile_counts()[profile][dataset]
+        count = min(target, args.vector_limit) if args.vector_limit else target
         for scenario in scenarios:
             validate_scenario(scenario, count)
         workloads.append({"profile": profile, "dataset": dataset, "base_count": count,
                           "metric": METRICS[dataset], "cases": len(scenarios)})
-    return {"schema_version": 2, "grid": args.grid, "settings": config, "workloads": workloads,
+    return {"schema_version": 3, "pabp_variant": args.pabp_variant, "grid": args.grid, "settings": config, "workloads": workloads,
             "scenarios": scenarios, "case_count": len(workloads) * len(scenarios),
             "code_sha256": source_fingerprint()}
 
@@ -73,7 +74,10 @@ def export_suite(root: Path, plan: dict) -> None:
                    "block_count", "summary_bits_bytes_lower_bound",
                    "pabp_python_block_structure_bytes_estimate", "pabp_list_id_copy_bytes",
                    "bitmap_bytes", "peak_rss_bytes", "b3_b4_matching_id_sets", "b3_b4_comparisons",
-                   "base_sha256", "queries_sha256", "metadata_sha256")
+                   "base_sha256", "queries_sha256", "metadata_sha256", "pabp_variant",
+                   "faiss_serialized_bytes", "pabp_summary_bytes", "pabp_category_bytes",
+                   "category_metadata_seconds", "b3_b4_equivalent_scores", "runtime_cpu",
+                   "runtime_session", "runtime_platform")
     key_fields = ("profile", "dataset", "vector_count", "distribution", "selectivity", "nlist",
                   "nprobe", "block_size", "candidate_budget", "run_id")
     for case_manifest in sorted(root.glob("cases/*/*/*/run.json")):
@@ -84,7 +88,10 @@ def export_suite(root: Path, plan: dict) -> None:
         if len(records) != 4 or {row["method"] for row in records} != {
                 "exact_prefilter", "ivf_postfilter", "faiss_bitmap", "pabp"}:
             raise ValueError(f"Invalid method summaries in {case_manifest.parent}")
-        summary.extend({**row, **{key: metadata[key] for key in case_fields}, "case": case_link}
+        metadata.update(runtime_cpu=metadata.get("environment", {}).get("cpu"),
+                        runtime_session=metadata.get("environment", {}).get("runtime_session"),
+                        runtime_platform=metadata.get("environment", {}).get("platform"))
+        summary.extend({**row, **{key: metadata.get(key, "") for key in case_fields}, "case": case_link}
                        for row in records)
         by_method = {row["method"]: row for row in records}
         b3, b4 = by_method["faiss_bitmap"], by_method["pabp"]
@@ -150,10 +157,14 @@ def suite_main(argv=None):
     parser.add_argument("--config", type=Path, help="JSON file with overrides to the default experiment")
     parser.add_argument("--run-id")
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--vector-limit", type=int, help="Cap each selected workload at this number of base rows")
+    parser.add_argument("--pabp-variant", choices=("categorical", "mask"), default="categorical")
     add_paths(parser)
     add_storage_options(parser)
     args = parser.parse_args(argv)
     args.suite = True
+    if args.vector_limit is not None and args.vector_limit < 1:
+        parser.error("--vector-limit must be positive")
 
     if (args.stage == "export" or args.resume) and not args.run_id:
         parser.error("--run-id is required for export or resume")
@@ -184,10 +195,12 @@ def suite_main(argv=None):
         return
 
     if args.stage in ("run", "all"):
-        plan["environment"] = environment()
+        host = environment()
         if args.resume:
-            if json.loads(plan_path.read_text(encoding="utf-8")) != plan:
-                raise ValueError("The saved plan differs from the current code, settings or runtime")
+            saved_plan = json.loads(plan_path.read_text(encoding="utf-8"))
+            saved_plan.pop("environment", None)
+            if saved_plan != plan:
+                raise ValueError("The saved plan differs from the current code or settings")
         else:
             if root.exists():
                 raise FileExistsError(f"Suite already exists: {root}")
@@ -195,11 +208,12 @@ def suite_main(argv=None):
             with tempfile.TemporaryDirectory(prefix=".planning-", dir=root.parent) as temporary:
                 stage = Path(temporary) / "suite"
                 stage.mkdir()
-                (stage / plan_path.name).write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
+                (stage / plan_path.name).write_text(json.dumps({**plan, "environment": host}, indent=2) + "\n", encoding="utf-8")
                 stage.rename(root)
 
     for item in plan["workloads"]:
         profile, dataset, count = item["profile"], item["dataset"], item["base_count"]
+        args.resolved_count = count
         if args.stage in ("prepare", "all"):
             prepared = prepare_dataset(dataset, profile, count, args.queries, args.data_dir, args.results_dir,
                                        args.min_free_gb, args.max_project_gb, args.max_transfer_gb,
@@ -213,7 +227,7 @@ def suite_main(argv=None):
                 del base, queries
         if args.stage in ("run", "all"):
             execute_cases(args, profile, dataset, plan["scenarios"],
-                          root / "cases" / profile / dataset, run_id, plan["environment"], args.resume)
+                          root / "cases" / profile / dataset, run_id, host, args.resume)
     if args.stage in ("run", "all"):
         export_suite(root, plan)
         print(root / "analysis.md", flush=True)

@@ -1,0 +1,30 @@
+{
+  "categorical_small_cpu": {
+    "cases": 280,
+    "method_summaries": 1120,
+    "independent_exact_checks": 40,
+    "recall_completeness_rows_checked": 336000,
+    "b3_b4_nonidentical_cases": 0
+  },
+  "categorical_scale_cpu_deep_96": {
+    "cases": 56,
+    "method_summaries": 224,
+    "independent_exact_checks": 0,
+    "recall_completeness_rows_checked": 67200,
+    "b3_b4_nonidentical_cases": 0
+  },
+  "categorical_scale_cpu_sift_128": {
+    "cases": 56,
+    "method_summaries": 224,
+    "independent_exact_checks": 0,
+    "recall_completeness_rows_checked": 67200,
+    "b3_b4_nonidentical_cases": 0
+  },
+  "categorical_scale_cpu_glove_100": {
+    "cases": 56,
+    "method_summaries": 224,
+    "independent_exact_checks": 0,
+    "recall_completeness_rows_checked": 67200,
+    "b3_b4_nonidentical_cases": 0
+  }
+}

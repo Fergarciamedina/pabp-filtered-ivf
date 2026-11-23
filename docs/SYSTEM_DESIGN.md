@@ -1,27 +1,12 @@
 # System design and implementation
 
-## Filtered IVF search
+## Categorical block pruning
 
-Inputs are a base-vector array, a query vector, a Boolean eligibility mask, `k`, and IVF parameters. The current prototype builds PABP summaries for the active mask. A summary is true when at least one vector in a block is eligible.
+![PABP build and query architecture](figures/pabp_architecture.svg)
 
-```mermaid
-flowchart LR
-    V["Base vectors + IDs"] --> I["FAISS IVF index"]
-    M["Eligibility mask"] --> S["Build block summaries"]
-    I --> L["IVF list IDs"]
-    L --> S
-    Q["Query vector"] --> C["Select nprobe centroids"]
-    I --> C
-    C --> B["Inspect summaries in selected lists"]
-    S --> B
-    B -->|"No eligible ID"| X["Skip block"]
-    B -->|"May contain eligible IDs"| F["Check individual mask values"]
-    M --> F
-    F --> D["Score eligible vectors"]
-    D --> T["Return up to k IDs"]
-```
+PABP partitions each FAISS inverted list into consecutive blocks of up to `block_size` IDs. The categorical version stores one `uint64` per block. Bit `c` is set if at least one vector in that block has category `c`. The same summaries support different equality or union predicates over the same indexed category column.
 
-A Boolean summary is constructed from the current predicate mask, so changing the predicate requires constructing another set of summaries. The build cost is recorded separately from query latency. Blocks keep the order of FAISS list IDs and contain at most `block_size` complete vectors.
+For each query, the prototype probes the nearest `nprobe` centroids and intersects each selected block's bitset with the allowed categories. A zero intersection skips the entire block. For surviving blocks, it checks each ID's category, scores eligible vectors, and returns up to `k` IDs. Build and query phases are measured separately.
 
 ## Four execution paths
 
@@ -40,31 +25,23 @@ flowchart TD
 
 ## Software components
 
-```mermaid
-flowchart TD
-    NB["notebooks/filtered_search_colab.ipynb"] --> CLI["scripts/run_benchmark.py"]
-    CLI --> SUITE["scripts/run_suite.py"]
-    SUITE --> PREP["scripts/prepare_datasets.py"]
-    PREP --> HDF["scripts/prepare_hdf5.py"]
-    CLI --> CORE["src/pabp/search.py"]
-    SUITE --> CORE
-    CLI --> OUT["scripts/summarize.py"]
-    CUSTOM["scripts/search_custom_data.py"] --> CORE
-    CORE --> FAISS["FAISS"]
-    CORE --> NUMPY["NumPy"]
-    HDF --> H5PY["h5py"]
-    PREP --> ARROW["PyArrow for Cohere shards"]
-    OUT --> FILES["CSV + Markdown + JSON"]
-    FIG["scripts/visualize_results.py"] --> CHARTS["Published tables + SVG figures"]
-```
+![Benchmark, dataset, search, and output modules](figures/software_components.svg)
 
 | Component | Functions or responsibility |
 | --- | --- |
 | `src/pabp/search.py` | `build_ivf`, `exact_prefilter`, `ivf_postfilter`, `faiss_bitmap`, `build_pabp`, and `search_pabp` |
+| `src/pabp/categorical_blocks.py` | Reusable block bitsets and category predicate lookup |
 | `scripts/prepare_datasets.py` | Profile selection, dataset acquisition, preparation, and synthetic eligibility masks |
 | `scripts/run_benchmark.py` | Shared index and ground truth, selected methods, validation, timing, and scenario output |
 | `scripts/run_suite.py` | Scenario grid, sequential dataset execution, resume, and summary export |
 | `scripts/search_custom_data.py` | Single comparison for user-supplied NumPy arrays and an optional Boolean mask |
 | `scripts/visualize_results.py` | Figures and reference table from published scenario summaries |
 
-These diagrams describe the repository implementation. For a report or slides, export them to a suitable figure format and review the final rendering and labels.
+## Implementation versions
+
+| Version | Summary construction | Reuse | Measurement record |
+| --- | --- | --- | --- |
+| `mask` | One Boolean per block for the active eligibility mask | Across queries with that mask | Historical small and medium runs |
+| `categorical` | One packed presence bitset per block for a fixed category column | Across predicates sharing the category column and block size | Separate rebenchmarks |
+
+The benchmark encodes each vector's joint membership in the seeded eligibility masks as its category. Four predicates yield up to 16 possible categories. This construction preserves the exact eligible IDs of the original experiments and is specific to the benchmark. The index itself accepts integer category IDs from 0 through 63 and an equality or union predicate. Arbitrary expressions, range semantics, and combinations of independent metadata fields require additional predicate compilation or a different representation. See the [evaluation protocol](EXPERIMENTS.md).

@@ -1,6 +1,6 @@
 # Experimental results
 
-The small and medium evaluation compares exact pre-filtering (B1), IVF post-filtering (B2), FAISS bitmap filtering (B3), and PABP (B4). The vectors and queries come from five real datasets. Synthetic Boolean eligibility masks control the filter selectivity and distribution. The published [measurements table](../results_published/measurements.csv) contains all 2,240 method summaries from 560 scenarios.
+The historical small and medium evaluation (PABP `mask` version) compares exact pre-filtering (B1), IVF post-filtering (B2), FAISS bitmap filtering (B3), and PABP (B4). The vectors and queries come from five real datasets. Synthetic Boolean eligibility masks control the filter selectivity and distribution. The published [measurements table](../results_published/measurements.csv) contains all 2,240 method summaries from 560 scenarios.
 
 | Evaluation | Base vectors per family | Queries | Repetitions | Scenarios per family |
 | --- | --- | ---: | ---: | ---: |
@@ -9,7 +9,26 @@ The small and medium evaluation compares exact pre-filtering (B1), IVF post-filt
 
 The experiments ran on an Apple M4 MacBook Air with 16 GB unified memory. Both profiles use four selectivities, two metadata distributions, and an anchored sweep of `nprobe`, `block_size`, and the B2 candidate budget. The documented [protocol](EXPERIMENTS.md) defines the metrics and counting rules.
 
-## Four-method comparison
+## Categorical bitset evaluation
+
+| Run | Families | Base counts | Scenarios | Timed searches per method and scenario |
+| --- | --- | --- | ---: | ---: |
+| Local small | SIFT, GIST, Deep, GloVe, Cohere | 50,000–100,000 | 280 | 300 |
+| Local scale | SIFT, Deep, GloVe | 1,000,000 each | 168 | 300 |
+| Hosted scale | GIST and Cohere remain pending at target size | 1,000,000 and 600,000 | — | — |
+
+All local categorical runs use 100 queries, three repetitions, and five warm-up queries. PABP and FAISS bitmap returned identical ID sets in all 134,400 paired searches. Offline checks recalculated recall and completeness for all 537,600 measured searches. The runner independently checked the first B1 query in float64 for each workload and predicate. The [audit records](../results_published/categorical/correctness_audits.json) and [resolved plans](../results_published/categorical/run_plans.json) identify the evidence.
+
+| Profile | Four methods (2×2) | Recall by family (2×3) | Latency by family (2×3) |
+| --- | --- | --- | --- |
+| Small | [Recall–latency panels](../results_published/categorical/figures/small_method_tradeoffs.svg) | [Recall](../results_published/categorical/figures/small_recall_all_methods.svg) | [Latency](../results_published/categorical/figures/small_latency_all_methods.svg) |
+| Scale, local subset | [Recall–latency panels](../results_published/categorical/figures/scale_method_tradeoffs.svg) | [Recall](../results_published/categorical/figures/scale_recall_all_methods.svg) | [Latency](../results_published/categorical/figures/scale_latency_all_methods.svg) |
+
+[Categorical measurements](../results_published/categorical/measurements.csv) include the full sweeps. [Reference subset](../results_published/categorical/reference_comparison.csv) includes both distributions and all selectivities. The images use the reference settings and random metadata. Construction time, serialized IVF bytes, bitmap size, category and summary array bytes, copied IDs, and process peak RSS appear separately in the measured CSV. Peak RSS covers the entire worker process and includes memory used during validation.
+
+The historical results below use the original active-mask implementation and smaller query samples. Compare effect sizes within a run or use a matched rerun for latency differences between implementations.
+
+## Historical four-method comparison
 
 Each cell below shows **Recall@10 / median latency in milliseconds**. The table uses the reference parameters `nlist=128`, `nprobe=8`, `block_size=64`, B2 budget `100`, random metadata, and **1% selectivity**. These values show one controlled configuration. Use the figures and CSV for the other selectivities, distributions, and parameter settings.
 
@@ -28,14 +47,14 @@ Each cell below shows **Recall@10 / median latency in milliseconds**. The table 
 
 At this reference setting, B3 and B4 have the same recall in each table row. B2 uses a fixed candidate budget of 100, so filtering can leave too few eligible candidates. This table alone does not establish results for other candidate budgets.
 
-## Recall and latency by selectivity
+## Historical recall and latency by selectivity
 
 The following figures show all four methods with random metadata and the reference parameters. The latency axis is logarithmic. Curves are measured separately for each dataset and profile.
 
 | Profile | Filtered Recall@10 | Median latency |
 | --- | --- | --- |
-| Small | [Recall figure](../results_published/figures/small_recall_all_methods.svg) | [Latency figure](../results_published/figures/small_latency_all_methods.svg) |
-| Medium | [Recall figure](../results_published/figures/medium_recall_all_methods.svg) | [Latency figure](../results_published/figures/medium_latency_all_methods.svg) |
+| Small | [Recall figure](../results_published/figures/small_recall_all_methods.svg) | [Latency figure](../results_published/figures/small_latency_all_methods.svg) · [2×2 methods](../results_published/figures/small_method_tradeoffs.svg) |
+| Medium | [Recall figure](../results_published/figures/medium_recall_all_methods.svg) | [Latency figure](../results_published/figures/medium_latency_all_methods.svg) · [2×2 methods](../results_published/figures/medium_method_tradeoffs.svg) |
 
 ![Small profile recall for the four methods](../results_published/figures/small_recall_all_methods.svg)
 
@@ -71,6 +90,7 @@ The results support a controlled comparison on the measured workloads. Repeat ru
 ```bash
 python -m pip install -r requirements-analysis.txt
 python scripts/visualize_results.py
+python scripts/visualize_results.py --input results_published/categorical/measurements.csv --output results_published/categorical
 ```
 
-The script reads the published measurements and creates the reference CSV and four all-method figures. The underlying experiments were executed with Git commit `cff7474` and the settings in `configs/local_evaluation.json` and `configs/medium_evaluation.json`. Raw per-query records and original run manifests remain in the original experiment workspace and are not included in the published repository.
+The script reads the published measurements and creates the reference CSV and three figures per profile. The historical experiments were executed with Git commit `cff7474` and the settings in `configs/local_evaluation.json` and `configs/medium_evaluation.json`. Raw per-query records and original run manifests remain in the original experiment workspace and are not included in the published repository.

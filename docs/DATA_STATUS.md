@@ -22,17 +22,18 @@ flowchart LR
 
 ## Profile sizes and evaluation status
 
-| Dataset | Small base vectors | Medium base vectors | Large base vectors |
-| --- | ---: | ---: | ---: |
-| SIFT | 100,000 | 500,000 | 1,000,000 |
-| GIST | 100,000 | 500,000 | 1,000,000 |
-| Deep | 100,000 | 1,000,000 | 5,000,000 |
-| GloVe | 50,000 | 200,000 | 400,000 |
-| Cohere | 100,000 | 500,000 | 600,000 |
+| Dataset | Small base vectors | Medium base vectors | Original large preset | Scale target |
+| --- | ---: | ---: | ---: | ---: |
+| SIFT | 100,000 | 500,000 | 1,000,000 | 1,000,000 |
+| GIST | 100,000 | 500,000 | 1,000,000 | 1,000,000 |
+| Deep | 100,000 | 1,000,000 | 5,000,000 | 1,000,000 |
+| GloVe | 50,000 | 200,000 | 400,000 | 1,000,000 |
+| Cohere | 100,000 | 500,000 | 600,000 | 600,000 |
 
 - [x] Small evaluation across five families, using 20 queries and two repetitions per scenario.
 - [x] Medium evaluation across five families, using 10 queries and one repetition per scenario.
-- [ ] Large evaluation across five families. The current study reports small and medium.
+- [x] Categorical small evaluation across all five families.
+- [ ] Categorical scale evaluation. SIFT, Deep, and GloVe finished at one million vectors. GIST and Cohere are pending at their target sizes. [Reproduction workflow](REPRODUCIBILITY.md).
 
 The published runs contain 560 scenarios. The small and medium runs have different query sample sizes and repetition counts. Their timing and tail-latency estimates should be interpreted accordingly. See [RESULTS.md](../results_published/RESULTS.md).
 
@@ -51,4 +52,4 @@ The four downloaded HDF5 source files used in the study were verified by opening
 
 Prepared vectors are stored in memory-mapped `base.npy` and `queries.npy` arrays, with a manifest containing source identity and checksums. Cohere also retains source IDs. Synthetic eligibility masks use the configured seed and are associated with a base-array checksum. The first N HDF5 training rows and the first Q HDF5 test rows are used for a given profile. Filtering ground truth is computed separately for each predicate.
 
-Approximate float32 base-array sizes for all five families are 0.90 GB, 4.69 GB, and 8.89 GB for small, medium, and large respectively. Source files, query arrays, indexes, metadata, and temporary files add to these values. The README describes how to select a profile and configure storage limits.
+Approximate float32 base-array sizes for all five families are 0.90 GB, 4.69 GB, and 8.89 GB for small, medium, and the original large preset respectively. The scale targets require 7.59 GB for base arrays across all five families. Source files, query arrays, indexes, metadata, and temporary files add to these values. The README describes how to select a profile and configure storage limits.

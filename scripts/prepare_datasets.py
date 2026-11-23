@@ -385,7 +385,7 @@ def add_storage_options(parser: argparse.ArgumentParser) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", choices=("all", *DIMENSIONS), default="all")
-    parser.add_argument("--profile", choices=("small", "medium", "large"), default="small")
+    parser.add_argument("--profile", choices=("small", "medium", "large", "scale"), default="small")
     parser.add_argument("--queries", type=int, default=100)
     parser.add_argument("--data-dir", type=Path, default=Path(__file__).resolve().parents[1] / "data")
     parser.add_argument("--results-dir", type=Path, default=Path(__file__).resolve().parents[1] / "results")

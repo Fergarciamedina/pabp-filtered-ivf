@@ -25,9 +25,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from pabp.search import (  # noqa: E402
-    bitmap_selector, build_ivf, build_pabp, exact_prefilter, faiss_bitmap,
+    _scores, bitmap_selector, build_ivf, build_pabp, exact_prefilter, faiss_bitmap,
     ivf_postfilter, list_ids, metadata_filename, search_pabp,
 )
+from pabp.categorical_blocks import build_categorical_blocks, category_lookup, search_categorical  # noqa: E402
 from summarize import write_outputs, summarize  # noqa: E402
 from prepare_hdf5 import prepare_file, sha256  # noqa: E402
 from prepare_datasets import DIMENSIONS, METRICS, predicate_mask, prepared_path  # noqa: E402
@@ -98,6 +99,7 @@ def environment() -> dict:
     return {
         "python": sys.version.split()[0], "faiss": faiss.__version__,
         "numpy": np.__version__, "platform": platform.platform(), "cpu": cpu,
+        "runtime_session": os.environ.get("PABP_RUNTIME_SESSION"),
         "logical_cpus": os.cpu_count(), "host_ram_bytes": ram_bytes, "faiss_threads": 1,
         "thread_environment": {key: os.environ.get(key) for key in
                                ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS",
@@ -119,7 +121,18 @@ def build_shared_index(base, nlist, metric, seed):
     elapsed = time.perf_counter() - started
     started = time.perf_counter()
     lists = list_ids(index)
-    return index, lists, {"build_seconds": elapsed, "list_copy_seconds": time.perf_counter() - started,
+    copy_seconds = time.perf_counter() - started
+    serialized_bytes = 0
+
+    def count_bytes(chunk):
+        nonlocal serialized_bytes
+        serialized_bytes += len(chunk)
+        return len(chunk)
+
+    writer = faiss.PyCallbackIOWriter(count_bytes, 1024 * 1024)
+    faiss.write_index(index, writer)
+    return index, lists, {"build_seconds": elapsed, "list_copy_seconds": copy_seconds,
+                          "faiss_serialized_bytes": serialized_bytes,
                           "pabp_list_id_copy_bytes": sum(ids.nbytes for ids in lists)}
 
 
@@ -154,13 +167,13 @@ def prepare_blocks(lists, labels, block_size):
     }
 
 
-def collect_case(base, queries, metric, index, lists, labels, blocks, selector,
-                 exact, common, warmup, selected):
+def collect_case(base, queries, metric, index, lists, labels, block_counts, selector,
+                 exact, common, warmup, selected, pabp_search):
     nprobe, budget = common["nprobe"], common["candidate_budget"]
     methods = (
         lambda q: ivf_postfilter(index, q, labels, K, budget, nprobe),
         lambda q: faiss_bitmap(index, q, selector, K, nprobe),
-        lambda q: search_pabp(index, base, q, labels, blocks, K, nprobe, metric),
+        pabp_search,
     )
     for query in queries[:warmup]:
         for name, search in zip(METHODS[1:], methods):
@@ -168,6 +181,7 @@ def collect_case(base, queries, metric, index, lists, labels, blocks, selector,
                 search(query)
     rows = []
     agreement_count = 0
+    equivalent_count = 0
     eligible_k = min(K, int(labels.sum()))
     for repetition, samples in enumerate(exact):
         for query_id, (query, sample) in enumerate(zip(queries, samples)):
@@ -181,12 +195,23 @@ def collect_case(base, queries, metric, index, lists, labels, blocks, selector,
             _, probed = index.quantizer.search(query[None], nprobe)
             selected_lists = [list_id for list_id in probed[0] if list_id >= 0]
             bitmap_ids = sum(len(lists[list_id]) for list_id in selected_lists)
-            visited = sum(len(blocks[list_id]) for list_id in selected_lists)
+            visited = sum(block_counts[list_id] for list_id in selected_lists)
             truth = set(sample[0].ids)
             if len(truth) != eligible_k:
                 raise ValueError("Exact filtered search returned an incorrect number of IDs")
             if measured[2] is not None and measured[3] is not None:
-                agreement_count += set(measured[2][0].ids) == set(measured[3][0].ids)
+                bitmap_ids_found, pabp_ids_found = measured[2][0].ids, measured[3][0].ids
+                identical = set(bitmap_ids_found) == set(pabp_ids_found)
+                agreement_count += identical
+                if not identical:
+                    a, b = set(bitmap_ids_found) - set(pabp_ids_found), set(pabp_ids_found) - set(bitmap_ids_found)
+                    if len(a) != len(b) or not np.allclose(
+                        np.sort(_scores(base, np.asarray(sorted(a), dtype=np.int64), query, metric)),
+                        np.sort(_scores(base, np.asarray(sorted(b), dtype=np.int64), query, metric)),
+                        rtol=1e-5, atol=1e-6,
+                    ):
+                        raise ValueError("FAISS bitmap and PABP returned different scores in the same probed lists")
+                equivalent_count += 1
             if measured[3] is not None and (measured[3][0].ids_examined > bitmap_ids or measured[3][0].blocks_skipped > visited):
                 raise ValueError("PABP work counters exceed the probed search space")
             for method, measurement in zip(METHODS, measured):
@@ -207,7 +232,7 @@ def collect_case(base, queries, metric, index, lists, labels, blocks, selector,
                     "blocks_visited": visited if method == "pabp" else 0,
                     "returned_ids": json.dumps(ids),
                 })
-    return rows, agreement_count
+    return rows, agreement_count, equivalent_count
 
 
 def write_case(output: Path, rows: list[dict], metadata: dict) -> None:
@@ -224,8 +249,42 @@ def write_case(output: Path, rows: list[dict], metadata: dict) -> None:
         stage.rename(output)
 
 
+def categorical_metadata(base, scenarios, common, args, base_sha):
+    """Encode joint membership in the existing synthetic predicates as one category."""
+    selectivities = sorted({case["selectivity"] for case in scenarios})
+    if len(selectivities) > 6:
+        raise ValueError("Joint categorical encoding supports up to six selectivities")
+    categories = np.zeros(len(base), dtype=np.uint8)
+    for bit, selectivity in enumerate(selectivities):
+        mask, _ = load_labels(base, {**common, "selectivity": selectivity}, args, base_sha)
+        categories[mask] |= 1 << bit
+    predicates = {selectivity: sum(1 << category for category in range(1 << len(selectivities))
+                                   if category & (1 << bit))
+                  for bit, selectivity in enumerate(selectivities)}
+    return categories, predicates
+
+
+def audit_exact(base, query, eligible, metric, observed):
+    """Independently score one filtered query in float64, allowing cutoff ties."""
+    values = np.empty(len(eligible), dtype=np.float64)
+    q = query.astype(np.float64)
+    for start in range(0, len(eligible), 1024):
+        ids = eligible[start:start + 1024]
+        x = base[ids].astype(np.float64)
+        scores = np.sum((x - q) ** 2, axis=1) if metric == "l2" else -(x @ q)
+        values[start:start + len(ids)] = scores
+    expected = np.sort(values)[:K]
+    ids = np.asarray(observed, dtype=np.int64)
+    actual = np.sort(values[np.searchsorted(eligible, ids)])
+    if len(expected) != len(actual) or not np.allclose(actual, expected, rtol=1e-5, atol=1e-6):
+        raise ValueError("Independent float64 ground truth check failed")
+
+
 def execute_cases(args, profile, dataset, scenarios, output_root, run_id, host, resume=False):
-    count = profile_counts()[profile][dataset]
+    count = getattr(args, "resolved_count", None) or profile_counts()[profile][dataset]
+    variant = getattr(args, "pabp_variant", "categorical")
+    from runtime_resources import require_memory
+    require_memory(count, DIMENSIONS[dataset])
     metric = METRICS[dataset]
     prepared = prepared_path(args.data_dir, dataset, profile)
     base, queries, data_info = load_workload(prepared, dataset, count, args.queries, metric)
@@ -242,13 +301,17 @@ def execute_cases(args, profile, dataset, scenarios, output_root, run_id, host, 
                                      ("raw.csv", "run.json", "summary.csv", "summary.md")):
                 raise FileExistsError(f"Output directory already exists or is incomplete: {output}")
             saved = json.loads((output / "run.json").read_text(encoding="utf-8"))
-            expected = {**common, **data_info, "environment": host, "seed": args.seed,
+            expected = {**common, "base_sha256": data_info["base_sha256"],
+                        "queries_sha256": data_info["queries_sha256"], "pabp_variant": variant, "seed": args.seed,
                         "repetitions": args.repetitions, "warmup_queries": args.warmup,
                         "query_count": len(queries), "code_sha256": code_sha}
             if any(saved.get(key) != value for key, value in expected.items()):
                 raise ValueError(f"Cannot resume because configuration, inputs or environment changed: {output}")
-            mask_file = Path(saved["metadata_file"])
+            mask_file = (args.data_dir / dataset / "metadata" / profile /
+                         metadata_filename(config["distribution"], config["selectivity"], args.seed,
+                                           data_info["base_sha256"]))
             if mask_file not in resume_masks:
+                predicate_mask(base, mask_file, config["selectivity"], config["distribution"], args.seed)
                 resume_masks[mask_file] = sha256(mask_file)
             if resume_masks[mask_file] != saved["metadata_sha256"]:
                 raise ValueError(f"Cannot resume with a changed eligibility mask: {mask_file}")
@@ -258,43 +321,90 @@ def execute_cases(args, profile, dataset, scenarios, output_root, run_id, host, 
 
     for nlist in sorted({key[0] for key in pending}):
         index, lists, index_info = build_shared_index(base, nlist, metric, args.seed)
-        for key, cases in pending.items():
-            if key[0] != nlist:
-                continue
-            labels, mask_info = load_labels(base, cases[0][2], args, data_info["base_sha256"])
-            eligible = np.flatnonzero(labels)
-            bitmap_started = time.perf_counter()
-            bitmap, selector = bitmap_selector(labels)
-            bitmap_seconds = time.perf_counter() - bitmap_started
-            exact = exact_samples(base, queries, eligible, metric, args.repetitions, args.warmup)
-            for block_size in sorted({case[0] for case in cases}):
-                blocks, block_info = prepare_blocks(lists, labels, block_size)
-                for size, output, common in cases:
-                    if size != block_size:
-                        continue
-                    selected = getattr(args, "methods", METHODS)
-                    rows, agreement = collect_case(base, queries, metric, index, lists, labels, blocks,
-                                                   selector, exact, common, args.warmup, selected)
-                    metadata = {
-                        **common, **data_info, **mask_info, **index_info, **block_info,
-                        "schema_version": 2, "code_sha256": code_sha, "metric": metric,
-                        "dimension": base.shape[1],
-                        "eligible_count": len(eligible), "query_count": len(queries),
-                        "seed": args.seed, "repetitions": args.repetitions,
-                        "warmup_queries": args.warmup, "environment": host,
-                        "bitmap_bytes": bitmap.nbytes, "bitmap_build_seconds": bitmap_seconds,
-                        "b3_b4_matching_id_sets": agreement,
-                        "b3_b4_comparisons": (len(queries) * args.repetitions
-                                             if "faiss_bitmap" in selected and "pabp" in selected else 0),
-                        "methods": list(selected),
-                        "peak_rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-                        * (1024 if sys.platform.startswith("linux") else 1),
-                    }
-                    write_case(output, rows, metadata)
-                    print(output, flush=True)
-                    del rows
-                del blocks
-            del exact, eligible, selector, bitmap, labels
+        distributions = sorted({key[1] for key in pending if key[0] == nlist})
+        for distribution in distributions:
+            groups = [cases for key, cases in pending.items() if key[:2] == (nlist, distribution)]
+            cached_blocks = {}
+            if variant == "categorical":
+                started = time.perf_counter()
+                categories, allowed_by_selectivity = categorical_metadata(
+                    base, scenarios, groups[0][0][2], args, data_info["base_sha256"])
+                metadata_seconds = time.perf_counter() - started
+                for size in sorted({case[0] for group in groups for case in group}):
+                    started = time.perf_counter()
+                    structure = build_categorical_blocks(lists, categories, size)
+                    elapsed = time.perf_counter() - started
+                    counts = [len(x) for x in structure.presence]
+                    wrapper_bytes = (sys.getsizeof(structure) + sys.getsizeof(vars(structure))
+                                     + sys.getsizeof(structure.presence)
+                                     + sum(sys.getsizeof(x) - x.nbytes for x in structure.presence))
+                    cached_blocks[size] = (structure, counts, {
+                        "pabp_build_seconds": elapsed, "block_count": sum(counts),
+                        "summary_bits_bytes_lower_bound": (sum(counts) + 7) // 8,
+                        "pabp_summary_bytes": structure.summary_bytes,
+                        "pabp_category_bytes": categories.nbytes,
+                        "pabp_python_block_structure_bytes_estimate": wrapper_bytes,
+                        "category_metadata_seconds": metadata_seconds,
+                    })
+
+            for cases in groups:
+                common = cases[0][2]
+                labels, mask_info = load_labels(base, common, args, data_info["base_sha256"])
+                eligible = np.flatnonzero(labels)
+                if variant == "categorical":
+                    allowed = allowed_by_selectivity[common["selectivity"]]
+                    if not np.array_equal(category_lookup(allowed)[categories], labels):
+                        raise ValueError("Categorical predicate disagrees with the benchmark mask")
+                bitmap_started = time.perf_counter()
+                bitmap, selector = bitmap_selector(labels)
+                bitmap_seconds = time.perf_counter() - bitmap_started
+                exact = exact_samples(base, queries, eligible, metric, args.repetitions, args.warmup)
+                audit_exact(base, queries[0], eligible, metric, exact[0][0][0].ids)
+                for block_size in sorted({case[0] for case in cases}):
+                    if variant == "categorical":
+                        blocks, block_counts, block_info = cached_blocks[block_size]
+                    else:
+                        blocks, block_info = prepare_blocks(lists, labels, block_size)
+                        block_counts = [len(group) for group in blocks]
+                    for size, output, common in cases:
+                        if size != block_size:
+                            continue
+                        nprobe = common["nprobe"]
+                        if variant == "categorical":
+                            def search(query):
+                                return search_categorical(index, base, query, categories, blocks,
+                                                          allowed, K, nprobe, metric)
+                        else:
+                            def search(query):
+                                return search_pabp(index, base, query, labels, blocks, K, nprobe, metric)
+                        selected = getattr(args, "methods", METHODS)
+                        rows, agreement, equivalent = collect_case(
+                            base, queries, metric, index, lists, labels, block_counts, selector,
+                            exact, common, args.warmup, selected, search)
+                        metadata = {
+                            **common, **data_info, **mask_info, **index_info, **block_info,
+                            "schema_version": 3, "code_sha256": code_sha, "metric": metric,
+                            "pabp_variant": variant, "dimension": base.shape[1],
+                            "eligible_count": len(eligible), "query_count": len(queries),
+                            "seed": args.seed, "repetitions": args.repetitions,
+                            "warmup_queries": args.warmup, "environment": host,
+                            "bitmap_bytes": bitmap.nbytes, "bitmap_build_seconds": bitmap_seconds,
+                            "b3_b4_matching_id_sets": agreement, "b3_b4_equivalent_scores": equivalent,
+                            "b3_b4_comparisons": (len(queries) * args.repetitions
+                                                 if "faiss_bitmap" in selected and "pabp" in selected else 0),
+                            "methods": list(selected), "exact_float64_first_query_checked": True,
+                            "peak_rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+                            * (1024 if sys.platform.startswith("linux") else 1),
+                        }
+                        if variant == "categorical":
+                            metadata["allowed_category_bits"] = f"{allowed:016x}"
+                            metadata["joint_category_selectivities"] = sorted(allowed_by_selectivity)
+                        write_case(output, rows, metadata)
+                        print(output, flush=True)
+                    del blocks
+                del exact, eligible, selector, bitmap, labels
+            if variant == "categorical":
+                del cached_blocks, categories
         del index, lists
 
 
@@ -335,6 +445,7 @@ def benchmark_main():
     parser.add_argument("--repetitions", type=int, default=1)
     parser.add_argument("--warmup", type=int, default=0)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--pabp-variant", choices=("categorical", "mask"), default="categorical")
     parser.add_argument("--methods", nargs="+", choices=METHODS, default=list(METHODS))
     parser.add_argument("--run-id")
     parser.add_argument("--source-url")

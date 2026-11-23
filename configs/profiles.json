@@ -19,5 +19,12 @@
     "deep_96": 5000000,
     "glove_100": 400000,
     "cohere_wikipedia": 600000
+  },
+  "scale": {
+    "sift_128": 1000000,
+    "gist_960": 1000000,
+    "deep_96": 1000000,
+    "glove_100": 1000000,
+    "cohere_wikipedia": 600000
   }
 }

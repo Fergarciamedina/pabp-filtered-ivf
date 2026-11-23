@@ -1,6 +1,6 @@
 # Predicate-Aware Block Pruning for Filtered IVF Search
 
-This repository compares four filtered vector search methods on FAISS IVF indexes. PABP is implemented in Python in `src/pabp/search.py`. FAISS supplies IVF construction and the bitmap-filtered baseline.
+This repository compares four filtered vector search methods on FAISS IVF indexes. The reusable categorical summaries are implemented in `src/pabp/categorical_blocks.py`. FAISS supplies IVF construction and the bitmap-filtered baseline.
 
 | Method | Description |
 | --- | --- |
@@ -21,13 +21,13 @@ python3.11 -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-For Colab, open [filtered_search_colab.ipynb](notebooks/filtered_search_colab.ipynb). The notebook clones this repository and calls the same modular scripts. It has not yet been verified in a live Colab runtime.
+For Colab, open the portable evaluation notebook and select **Run all**. The [repository notebook](notebooks/filtered_search_colab.ipynb) also supports authenticated cloning. The notebook stages one dataset at a time on local disk and saves completed scenarios to Drive. [Reproducibility and resume](docs/REPRODUCIBILITY.md).
 
 To inspect existing measurements without rerunning searches, open [compare_measured_results.ipynb](notebooks/compare_measured_results.ipynb). It filters the published table by dataset, profile, distribution, and selectivity.
 
 ## Run an approved dataset
 
-Download an ANN-Benchmarks HDF5 file from the source table in [data documentation](docs/DATA_STATUS.md). Place it at `data/<dataset>/source/<filename>`. For Cohere, the preparation command can fetch the required official shards. Select `small`, `medium`, or `large` with `--profile`.
+Download an ANN-Benchmarks HDF5 file from the source table in [data documentation](docs/DATA_STATUS.md). Place it at `data/<dataset>/source/<filename>`. For Cohere, the preparation command can fetch the required official shards. Select `small`, `medium`, `large`, or `scale` with `--profile`. The categorical bitset implementation is the default. Use `--pabp-variant mask` to benchmark the historical implementation with the current runner.
 
 ```bash
 python scripts/run_benchmark.py --suite --stage prepare --dataset sift_128 --profile small
@@ -58,13 +58,14 @@ python scripts/search_custom_data.py --base /path/base.npy --queries /path/queri
   --nlist 128 --nprobe 8 --block-size 64 --output results/my_run
 ```
 
-The command generates a seeded synthetic eligibility mask by default. To use your own predicate, pass `--mask /path/mask.npy`, a boolean array with one value per indexed vector. The output contains `queries.csv` with exact IDs, selected methods' IDs, recall, completeness, and timings, plus `run.json` with input checksums and parameters. The custom-data command runs one configuration. It accepts different vector dimensions and row counts through the specified input format.
+The command generates a seeded synthetic eligibility mask by default. For categorical metadata, pass `--categories /path/categories.npy --allowed-categories 1 4` with category IDs from 0 to 63. To use your own predicate, pass `--mask /path/mask.npy`, a boolean array with one value per indexed vector. The output contains `queries.csv` with exact IDs, selected methods' IDs, recall, completeness, and timings, plus `run.json` with input checksums and parameters. The custom-data command runs one configuration. It accepts different vector dimensions and row counts through the specified input format.
 
 ## Code and outputs
 
 | Path | Purpose |
 | --- | --- |
-| `src/pabp/search.py` | IVF construction, baselines, predicate masks, and PABP functions |
+| `src/pabp/search.py` | Shared IVF construction, baselines, eligibility masks, and historical PABP |
+| `src/pabp/categorical_blocks.py` | Reusable categorical bitsets and query logic |
 | `scripts/run_benchmark.py` | Run one approved-dataset scenario or call the suite |
 | `scripts/run_suite.py` | Parameter sweeps and consolidated results |
 | `scripts/prepare_datasets.py` | Select and prepare dataset profiles |
@@ -72,7 +73,8 @@ The command generates a seeded synthetic eligibility mask by default. To use you
 | `scripts/search_custom_data.py` | Compare chosen methods on user-provided `.npy` arrays |
 | `scripts/analyze_results.py`, `scripts/compare_scales.py`, and `scripts/visualize_results.py` | Audit measurements and create comparison tables and figures |
 | `configs/` | Dataset sizes, sweep settings, and measured-run configurations |
-| `notebooks/filtered_search_colab.ipynb` | Hosted workflow using repository modules |
+| `notebooks/filtered_search_colab.ipynb` | Hosted CPU evaluation and resume |
+| `scripts/run_colab_evaluation.py` | Dataset staging, resource checks, and campaign state |
 | `results_published/` | Measured summary table, brief, and figures |
 
 Dataset files and newly generated results are excluded from Git. The published table contains per-method summaries. Original per-query artifacts and full run manifests are not included in the repository. Published timing estimates use limited samples; see the [results brief](results_published/RESULTS.md).

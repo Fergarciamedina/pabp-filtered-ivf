@@ -2,6 +2,16 @@
 
 The study uses five vector dataset families from different domains. All methods within a scenario use the same base vectors, queries, predicate mask, and filtered ground truth. The published evaluation used synthetic metadata to control selectivity and its relationship with vector structure. Source credits and related references are listed in [ATTRIBUTION.md](ATTRIBUTION.md).
 
+```mermaid
+flowchart LR
+    SOURCE["Real source vectors"] --> BASE["Base subset"]
+    SOURCE --> QUERIES["Separate queries"]
+    BASE --> MASK["Synthetic eligibility mask"]
+    BASE --> SEARCH["B1–B4 comparison"]
+    QUERIES --> SEARCH
+    MASK --> SEARCH
+```
+
 | Dataset ID | Content | Dimensions | Metric | Source |
 | --- | --- | ---: | --- | --- |
 | `sift_128` | Image local descriptors | 128 | Squared L2 | [ANN-Benchmarks SIFT](https://ann-benchmarks.com/sift-128-euclidean.hdf5) |

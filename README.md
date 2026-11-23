@@ -9,7 +9,7 @@ This repository compares four filtered vector search methods on FAISS IVF indexe
 | `faiss_bitmap` | B3. Apply FAISS `IDSelectorBitmap` during IVF search. |
 | `pabp` | B4. Skip blocks whose predicate-specific Boolean summaries cannot match. |
 
-Small and medium experiments cover five dataset families. [Published results](results_published/RESULTS.md) include scenario-level measurements and figures. [Data](docs/DATA_STATUS.md), [experimental protocol](docs/EXPERIMENTS.md), [requirements](docs/REQUIREMENTS.md), and [attribution](docs/ATTRIBUTION.md) describe provenance and limitations.
+Small and medium experiments cover five dataset families. [Four-method results](docs/RESULTS.md) compare recall and latency across the baselines and PABP. [System diagrams](docs/SYSTEM_DESIGN.md) show the algorithm and software components. [Published results](results_published/RESULTS.md) include scenario-level measurements and figures. [Data](docs/DATA_STATUS.md), [experimental protocol](docs/EXPERIMENTS.md), [requirements](docs/REQUIREMENTS.md), and [attribution](docs/ATTRIBUTION.md) describe provenance and limitations.
 
 ## Install
 
@@ -22,6 +22,8 @@ python -m pip install -r requirements.txt
 ```
 
 For Colab, open [filtered_search_colab.ipynb](notebooks/filtered_search_colab.ipynb). The notebook clones this repository and calls the same modular scripts. It has not yet been verified in a live Colab runtime.
+
+To inspect existing measurements without rerunning searches, open [compare_measured_results.ipynb](notebooks/compare_measured_results.ipynb). It filters the published table by dataset, profile, distribution, and selectivity.
 
 ## Run an approved dataset
 
@@ -68,7 +70,7 @@ The command generates a seeded synthetic eligibility mask by default. To use you
 | `scripts/prepare_datasets.py` | Select and prepare dataset profiles |
 | `scripts/prepare_hdf5.py` | Read HDF5 vectors and write memory-mapped arrays |
 | `scripts/search_custom_data.py` | Compare chosen methods on user-provided `.npy` arrays |
-| `scripts/analyze_results.py` and `scripts/compare_scales.py` | Audit measured outputs and create figures |
+| `scripts/analyze_results.py`, `scripts/compare_scales.py`, and `scripts/visualize_results.py` | Audit measurements and create comparison tables and figures |
 | `configs/` | Dataset sizes, sweep settings, and measured-run configurations |
 | `notebooks/filtered_search_colab.ipynb` | Hosted workflow using repository modules |
 | `results_published/` | Measured summary table, brief, and figures |

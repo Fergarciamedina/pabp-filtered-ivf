@@ -12,6 +12,8 @@ Process peak RSS reached 4.24 GB in the four-dataset medium run. RSS is cumulati
 
 Use `measurements.csv`, `figures/scaling_latency.svg`, and the original suite files to choose figures and report values. The figure uses random predicates at 1% selectivity and the reference IVF parameters. Its timing comparisons are exploratory because query counts and repetitions differ across the two sizes. The final ACM report should present recall alongside latency and explain these limitations.
 
+See [four-method results](../docs/RESULTS.md) for comparison tables, recall figures, and latency figures.
+
 ## Reproduction record
 
 The recorded runs used the benchmark implementation at Git commit `cff7474` and the settings in `configs/local_evaluation.json` and `configs/medium_evaluation.json`. The current code provides a reorganized entry point and preserves the underlying methods. Reproducing the measurements requires preparing the source datasets and executing the experiment on the intended host. Original per-query artifacts and run manifests are not distributed in this repository.

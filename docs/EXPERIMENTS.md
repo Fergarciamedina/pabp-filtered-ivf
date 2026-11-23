@@ -2,6 +2,18 @@
 
 Under which combinations of filter selectivity, metadata distribution, block size, and IVF search depth does PABP reduce enough search work to justify its construction, storage, and query overhead?
 
+## Workflow
+
+```mermaid
+flowchart LR
+    DATA["Real dataset vectors"] --> INDEX["Shared IVF index"]
+    META["Seeded eligibility masks"] --> METHODS["B1, B2, B3, B4"]
+    INDEX --> METHODS
+    QUERY["Held-out queries"] --> METHODS
+    METHODS --> RESULTS["Recall + latency + work"]
+    RESULTS --> ANALYSIS["Tables and figures"]
+```
+
 ## Methods
 
 All four methods use the same indexed vectors, queries, Boolean predicate mask, distance metric, and requested result count `k = 10`. IVF methods share the same trained index and use the same `nprobe` within a scenario.
@@ -22,7 +34,7 @@ PABP keeps the original FAISS IVF assignments and list order. Its summary is one
 - The benchmark evaluates 50%, 10%, 1%, and 0.1% selectivity for each distribution. It records the actual eligible count.
 - The default `nlist` is 128. The suite sweeps `nprobe` over 4, 8, and 16, block size over 32, 64, and 128, and the B2 candidate budget over 100, 1,000, and 10,000.
 - The reference case uses `nprobe=8`, `block_size=64`, and `candidate_budget=100`. The default anchored grid changes one parameter at a time and includes the reference case once per predicate. This gives 56 scenarios per dataset and profile. The full factorial grid gives 216 and measures interactions among those three parameters.
-- Each scenario uses the first 100 held-out queries, warms up each method on the first five, and records three timed repetitions. The order of B2–B4 rotates across queries and repetitions. FAISS uses one thread. The runner defaults common BLAS thread controls to one when the environment does not set them and records their values.
+- The default configuration requests 100 held-out queries, five warm-up queries, and three timed repetitions. The published small run used 20 queries, two warm-up queries, and two repetitions. The published medium run used 10 queries, one warm-up query, and one repetition. The order of B2–B4 rotates across queries and repetitions. FAISS uses one thread. The runner defaults common BLAS thread controls to one when the environment does not set them and records their values.
 
 Edit [experiment.json](../configs/experiment.json) or pass a JSON file with top-level overrides to the runner. Each overridden sweep must contain its anchor value. The suite plan records the resolved settings, workload sizes, scenarios, code hash, and execution environment.
 
@@ -49,6 +61,6 @@ In the paired comparison CSV, `p50_speedup_b3_over_b4` above 1 means lower B4 me
 
 The local MacBook Air was used to evaluate the small and medium profiles. The current report scope ends at medium. Prepare and execute one family at a time. Keep datasets outside Git and copy results from hosted storage after the run. The checkout's current acquisition and evaluation checklist is in [DATA_STATUS.md](DATA_STATUS.md).
 
-ANN-Benchmarks source queries are selected from the `test` split. Cohere uses a fixed query prefix of the last pinned Simple English shard and a base prefix from the preceding shards. This keeps queries disjoint from the index and fixed as the base grows. Source IDs, array checksums, dimensions, and metrics are recorded in the prepared manifest. The 10,000-vector Cohere pilot remains a separate acquisition artifact.
+ANN-Benchmarks source queries are selected from the `test` split. Cohere uses a fixed query prefix of the last pinned Simple English shard and a base prefix from the preceding shards. This keeps queries disjoint from the index and fixed as the base grows. Source IDs, array checksums, dimensions, and metrics are recorded in the prepared manifest. Cohere vectors and queries are precomputed source embeddings.
 
 A scenario directory appears once its raw CSV, summaries, and run manifest have been written. Resume with the saved suite name, code, settings, inputs, and comparable runtime. Use separate run IDs for different machines and report latency by host. To analyze a partial run, use the export stage and retain the completion count in `analysis.md`.

@@ -30,8 +30,8 @@ from pabp.search import (  # noqa: E402
 )
 from summarize import write_outputs, summarize  # noqa: E402
 from prepare_hdf5 import prepare_file, sha256  # noqa: E402
-from prepare_small import DIMENSIONS, METRICS, predicate_mask, prepared_path  # noqa: E402
-from build_colab_file import source_fingerprint  # noqa: E402
+from prepare_datasets import DIMENSIONS, METRICS, predicate_mask, prepared_path  # noqa: E402
+from provenance import source_fingerprint  # noqa: E402
 
 
 METHODS = ("exact_prefilter", "ivf_postfilter", "faiss_bitmap", "pabp")
@@ -44,7 +44,7 @@ def profile_counts() -> dict:
 
 def add_paths(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--data-dir", type=Path, default=Path(os.environ.get(
-        "PABP_DATA_DIR", Path(__file__).resolve().parents[2] / "data")))
+        "PABP_DATA_DIR", Path(__file__).resolve().parents[1] / "data")))
     parser.add_argument("--results-dir", type=Path, default=Path(os.environ.get(
         "PABP_RESULTS_DIR", Path(__file__).resolve().parents[1] / "results")))
 
@@ -155,7 +155,7 @@ def prepare_blocks(lists, labels, block_size):
 
 
 def collect_case(base, queries, metric, index, lists, labels, blocks, selector,
-                 exact, common, warmup):
+                 exact, common, warmup, selected):
     nprobe, budget = common["nprobe"], common["candidate_budget"]
     methods = (
         lambda q: ivf_postfilter(index, q, labels, K, budget, nprobe),
@@ -163,8 +163,9 @@ def collect_case(base, queries, metric, index, lists, labels, blocks, selector,
         lambda q: search_pabp(index, base, q, labels, blocks, K, nprobe, metric),
     )
     for query in queries[:warmup]:
-        for search in methods:
-            search(query)
+        for name, search in zip(METHODS[1:], methods):
+            if name in selected:
+                search(query)
     rows = []
     agreement_count = 0
     eligible_k = min(K, int(labels.sum()))
@@ -174,21 +175,24 @@ def collect_case(base, queries, metric, index, lists, labels, blocks, selector,
             measured = [sample, None, None, None]
             for step in range(len(methods)):
                 j = (step + offset) % len(methods)
-                measured[j + 1] = time_search(methods[j], query)
+                if METHODS[j + 1] in selected:
+                    measured[j + 1] = time_search(methods[j], query)
             # Work estimates use the selected lists outside the timed calls.
             _, probed = index.quantizer.search(query[None], nprobe)
-            selected = [list_id for list_id in probed[0] if list_id >= 0]
-            bitmap_ids = sum(len(lists[list_id]) for list_id in selected)
-            visited = sum(len(blocks[list_id]) for list_id in selected)
+            selected_lists = [list_id for list_id in probed[0] if list_id >= 0]
+            bitmap_ids = sum(len(lists[list_id]) for list_id in selected_lists)
+            visited = sum(len(blocks[list_id]) for list_id in selected_lists)
             truth = set(sample[0].ids)
             if len(truth) != eligible_k:
                 raise ValueError("Exact filtered search returned an incorrect number of IDs")
-            bitmap_set = set(measured[2][0].ids)
-            pabp_set = set(measured[3][0].ids)
-            agreement_count += bitmap_set == pabp_set
-            if measured[3][0].ids_examined > bitmap_ids or measured[3][0].blocks_skipped > visited:
+            if measured[2] is not None and measured[3] is not None:
+                agreement_count += set(measured[2][0].ids) == set(measured[3][0].ids)
+            if measured[3] is not None and (measured[3][0].ids_examined > bitmap_ids or measured[3][0].blocks_skipped > visited):
                 raise ValueError("PABP work counters exceed the probed search space")
-            for method, (result, latency) in zip(METHODS, measured):
+            for method, measurement in zip(METHODS, measured):
+                if method not in selected or measurement is None:
+                    continue
+                result, latency = measurement
                 ids = result.ids
                 if len(set(ids)) != len(ids) or len(ids) > eligible_k or any(
                     vector_id < 0 or vector_id >= len(labels) or not labels[vector_id] for vector_id in ids
@@ -268,8 +272,9 @@ def execute_cases(args, profile, dataset, scenarios, output_root, run_id, host, 
                 for size, output, common in cases:
                     if size != block_size:
                         continue
+                    selected = getattr(args, "methods", METHODS)
                     rows, agreement = collect_case(base, queries, metric, index, lists, labels, blocks,
-                                                   selector, exact, common, args.warmup)
+                                                   selector, exact, common, args.warmup, selected)
                     metadata = {
                         **common, **data_info, **mask_info, **index_info, **block_info,
                         "schema_version": 2, "code_sha256": code_sha, "metric": metric,
@@ -279,7 +284,9 @@ def execute_cases(args, profile, dataset, scenarios, output_root, run_id, host, 
                         "warmup_queries": args.warmup, "environment": host,
                         "bitmap_bytes": bitmap.nbytes, "bitmap_build_seconds": bitmap_seconds,
                         "b3_b4_matching_id_sets": agreement,
-                        "b3_b4_comparisons": len(queries) * args.repetitions,
+                        "b3_b4_comparisons": (len(queries) * args.repetitions
+                                             if "faiss_bitmap" in selected and "pabp" in selected else 0),
+                        "methods": list(selected),
                         "peak_rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
                         * (1024 if sys.platform.startswith("linux") else 1),
                     }
@@ -328,6 +335,7 @@ def benchmark_main():
     parser.add_argument("--repetitions", type=int, default=1)
     parser.add_argument("--warmup", type=int, default=0)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--methods", nargs="+", choices=METHODS, default=list(METHODS))
     parser.add_argument("--run-id")
     parser.add_argument("--source-url")
     parser.add_argument("--source-hdf5", type=Path)

@@ -1,26 +1,19 @@
 # Predicate-Aware Block Pruning for Filtered IVF Search
 
-PABP divides dense FAISS IVF lists into fixed-size blocks. A Boolean summary records whether each block can contain a vector eligible for the predicate being evaluated. The experiment compares exact pre-filtering (B1), IVF post-filtering (B2), FAISS bitmap filtering (B3), and PABP (B4).
+This repository compares four filtered vector search methods on FAISS IVF indexes. PABP is implemented in Python in `src/pabp/search.py`. FAISS supplies IVF construction and the bitmap-filtered baseline.
 
-The local data workspace contains four verified ANN-Benchmarks HDF5 sources and prepared small and medium profiles for all five families. The current evaluation focuses on these two profiles. See [data inventory and progress](docs/DATA_STATUS.md), [experimental protocol](docs/EXPERIMENTS.md), [final requirements and status](docs/FINAL_REQUIREMENTS.md), and [attribution and acknowledgments](docs/ATTRIBUTION.md).
-
-## Repository layout
-
-| Path | Purpose |
+| Method | Description |
 | --- | --- |
-| `src/pabp/search.py` | B1–B4 search methods, IVF construction, and predicate masks |
-| `scripts/prepare_small.py` | Data preparation for all three profiles. The original filename keeps legacy commands working. |
-| `scripts/run_benchmark.py` | Entry point for one scenario or the experiment suite |
-| `scripts/run_suite.py` | Planning, scenario orchestration, resumable output, and export |
-| `configs/profiles.json` | Base-vector counts by dataset and profile |
-| `configs/experiment.json` | Selectivities, distributions, IVF and search parameters, and timing settings |
-| `pabp_experiment.py` | Generated standalone version of the preparation and experiment commands |
-| `../data/` | Local sources and prepared subsets, outside Git |
-| `results/` | Generated result files, ignored by Git |
+| `exact_prefilter` | B1. Score every eligible vector and compute exact filtered ground truth. |
+| `ivf_postfilter` | B2. Retrieve IVF candidates and apply the predicate afterward. |
+| `faiss_bitmap` | B3. Apply FAISS `IDSelectorBitmap` during IVF search. |
+| `pabp` | B4. Skip blocks whose predicate-specific Boolean summaries cannot match. |
+
+Small and medium experiments cover five dataset families. [Published results](results_published/RESULTS.md) include scenario-level measurements and figures. [Data](docs/DATA_STATUS.md), [experimental protocol](docs/EXPERIMENTS.md), [requirements](docs/REQUIREMENTS.md), and [attribution](docs/ATTRIBUTION.md) describe provenance and limitations.
 
 ## Install
 
-Use Python 3.11. From the repository root:
+Use Python 3.11 from the repository root.
 
 ```bash
 python3.11 -m venv .venv
@@ -28,92 +21,56 @@ python3.11 -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-## Plan, prepare, run, and export
+For Colab, open [filtered_search_colab.ipynb](notebooks/filtered_search_colab.ipynb). The notebook clones this repository and calls the same modular scripts. It has not yet been verified in a live Colab runtime.
 
-Start with `--stage plan` to print the scenarios without reading data. The following commands are intended for the evaluation period. The example selects SIFT on the local Mac.
+## Run an approved dataset
+
+Download an ANN-Benchmarks HDF5 file from the source table in [data documentation](docs/DATA_STATUS.md). Place it at `data/<dataset>/source/<filename>`. For Cohere, the preparation command can fetch the required official shards. Select `small`, `medium`, or `large` with `--profile`.
+
+```bash
+python scripts/run_benchmark.py --suite --stage prepare --dataset sift_128 --profile small
+python scripts/run_benchmark.py --dataset sift_128 --profile small \
+  --methods exact_prefilter ivf_postfilter faiss_bitmap pabp \
+  --selectivity 0.1 --distribution random --queries 20 --run-id sift_example
+```
+
+The first command prepares vectors, queries, and reproducible metadata. The second executes the selected methods. Exact filtered ground truth is computed for every query, even when `exact_prefilter` is not selected for the output. The result directory contains `raw.csv`, `summary.csv`, `summary.md`, and `run.json`. Use a new run ID for each execution.
+
+To reproduce the full parameter sweep, use the same entry point. Run the plan first to inspect the selected scenarios.
 
 ```bash
 python scripts/run_benchmark.py --suite --stage plan --profile small --dataset sift_128
-python scripts/run_benchmark.py --suite --stage prepare --profile small --dataset sift_128
-python scripts/run_benchmark.py --suite --stage run --profile small --dataset sift_128 --run-id small_sift_m4
-python scripts/run_benchmark.py --suite --stage export --run-id small_sift_m4
+python scripts/run_benchmark.py --suite --stage run --profile small --dataset sift_128 --run-id sift_sweep
 ```
 
-Omit `--dataset` to include all five families. Pass multiple names to `--dataset` or `--profile` to select several workloads. Use `--stage all` to prepare and benchmark one workload at a time. Use the same options and `--run-id` with `--resume` to continue a suite after an interruption. Run `--stage export` on any suite directory with completed scenarios to rebuild the tables without running search.
+Use `--data-dir` and `--results-dir` to choose storage paths. Preparation runs one dataset at a time and defaults to reserving 25 GB free space and limiting the data and results directory to 20 GB. These limits are configurable with `--min-free-gb` and `--max-project-gb`. When the HDF5 source is absent, bounded HTTP range access is attempted. Use `--download-hdf5 --max-transfer-gb 4` to permit a temporary complete source download. The Cohere loader uses pinned Parquet shards.
 
-The default grid evaluates every selectivity and distribution. It changes one search parameter at a time around shared reference settings. Use `--grid full` for all combinations or `--config path/to/settings.json` to override entries from `configs/experiment.json`. See the protocol for scenario counts and metric definitions.
+## Run your own vectors
 
-A single scenario is still available:
+Supply separate two-dimensional `.npy` arrays for base and query vectors, both `float32` with the same dimension. A row in the base array is its vector ID. `--vectors` selects the first N base rows. `--metric l2` uses squared Euclidean distance. `--metric ip` uses inner product. Normalize both arrays yourself before using inner product for cosine similarity.
 
 ```bash
-python scripts/run_benchmark.py --profile small --dataset sift_128 \
-  --distribution random --selectivity 0.1 --nlist 128 --nprobe 8 \
-  --block-size 64 --candidate-budget 100 --queries 100 --seed 42
+python scripts/search_custom_data.py --base /path/base.npy --queries /path/queries.npy \
+  --vectors 100000 --query-count 20 --metric l2 \
+  --methods exact_prefilter faiss_bitmap pabp --selectivity 0.1 \
+  --nlist 128 --nprobe 8 --block-size 64 --output results/my_run
 ```
 
-## Data and storage
+The command generates a seeded synthetic eligibility mask by default. To use your own predicate, pass `--mask /path/mask.npy`, a boolean array with one value per indexed vector. The output contains `queries.csv` with exact IDs, selected methods' IDs, recall, completeness, and timings, plus `run.json` with input checksums and parameters. The custom-data command runs one configuration. It accepts different vector dimensions and row counts through the specified input format.
 
-Use `--data-dir` and `--results-dir` to select local or mounted storage. The data directory for each family has this layout:
+## Code and outputs
 
-```text
-project/data/<dataset_id>/
-├── source/                 Original HDF5 copies or optional pinned Cohere Parquet shards
-├── initial_10k/             Cohere pilot only
-├── prepared/                Small profile base.npy, queries.npy, and manifest.json
-├── prepared_medium/         Medium profile, same file names
-├── prepared_large/          Large profile, same file names
-└── metadata/<profile>/     Seeded boolean masks for the indexed base rows
-```
+| Path | Purpose |
+| --- | --- |
+| `src/pabp/search.py` | IVF construction, baselines, predicate masks, and PABP functions |
+| `scripts/run_benchmark.py` | Run one approved-dataset scenario or call the suite |
+| `scripts/run_suite.py` | Parameter sweeps and consolidated results |
+| `scripts/prepare_datasets.py` | Select and prepare dataset profiles |
+| `scripts/prepare_hdf5.py` | Read HDF5 vectors and write memory-mapped arrays |
+| `scripts/search_custom_data.py` | Compare chosen methods on user-provided `.npy` arrays |
+| `scripts/analyze_results.py` and `scripts/compare_scales.py` | Audit measured outputs and create figures |
+| `configs/` | Dataset sizes, sweep settings, and measured-run configurations |
+| `notebooks/filtered_search_colab.ipynb` | Hosted workflow using repository modules |
+| `results_published/` | Measured summary table, brief, and figures |
 
-Array row numbers are the IDs used by the benchmark. Cohere adds `base_source_ids.txt` and `query_source_ids.txt` in matching row order. Preparation records source provenance, dimensions, metric, subset selection, and checksums. A predicate mask filename records distribution, selectivity in basis points, seed, and the first 12 characters of the base SHA-256.
-
-Preparation checks available disk space and the combined data and results size before writing. Defaults are 25 GB reserved, 20 GB of project data and results, and 2 GB of source transfer per dataset and profile. Local HDF5 sources take priority. With no local file, the preparer requests bounded byte ranges. If a server does not support ranges, `--download-hdf5 --max-transfer-gb 4` allows a temporary whole-file download for the selected family. The verified HDF5 files can also be copied to the hosted data directory under `source/`.
-
-Cohere preparation processes the official pinned Parquet shards in batches, keeping one temporary shard on disk at a time. It reads `emb` and `_id`, selects base vectors from the first six shards, and reserves a fixed query prefix in the seventh shard. The same queries can be used for all three sizes. See the data inventory for the pilot and profile counts.
-
-## Colab single-file workflow
-
-Upload `pabp_experiment.py` to Colab. The cell uses an isolated Python 3.11 environment with the dependencies declared inside the script. Run it with `STAGE = "plan"` to inspect the settings. Change `STAGE` to `"prepare"`, `"run"`, or `"all"` when you are ready for evaluation. Colab runtime execution has not yet been verified. See the [uv script guide](https://docs.astral.sh/uv/guides/scripts/).
-
-```python
-PROFILE = "medium"
-DATASETS = ["sift_128"]
-STAGE = "plan"
-RUN_ID = "medium_sift_colab"
-RESUME = False
-DOWNLOAD_HDF5 = False
-
-import subprocess
-import sys
-from pathlib import Path
-from google.colab import drive, files
-
-drive.mount("/content/drive")
-runner = Path("pabp_experiment.py")
-if not runner.is_file():
-    files.upload()
-if not runner.is_file():
-    raise FileNotFoundError("Upload pabp_experiment.py.")
-subprocess.run([sys.executable, "-m", "pip", "install", "uv"], check=True)
-drive_root = Path("/content/drive/MyDrive")
-command = [sys.executable, "-m", "uv", "run", "--python", "3.11", "--script", str(runner),
-           "--suite", "--stage", STAGE,
-           "--profile", PROFILE, "--dataset", *DATASETS, "--run-id", RUN_ID,
-           "--data-dir", str(drive_root / "pabp-data"),
-           "--results-dir", str(drive_root / "pabp-results")]
-if RESUME:
-    command.append("--resume")
-if DOWNLOAD_HDF5:
-    command.extend(["--download-hdf5", "--max-transfer-gb", "4"])
-subprocess.run(command, check=True)
-```
-
-Regenerate the standalone file with `python scripts/build_colab_file.py` after changing the modular code or defaults.
-
-## Files to share for analysis
-
-Each suite writes `plan.json`, `suite_summary.csv`, `b3_b4_comparison.csv`, and `analysis.md` under `results/suites/<run_id>/`. Start with these four files. Each scenario also retains `raw.csv`, `summary.csv`, `summary.md`, and `run.json` with the returned IDs, measurements, and provenance. Exact filtered ground truth is stored in the B1 rows of `raw.csv`.
-
-## Local evaluation and figures
-
-Measured outputs are stored under `results/suites/`. The current two-profile evidence is consolidated in `results/small_medium/`. Install `requirements-analysis.txt` for the audit and figure scripts. Use `python scripts/analyze_results.py --suite <suite-dir> --data-dir ../data` to recompute a suite audit and figures. Use `python scripts/compare_scales.py --suites <suite-dir> ... --output <output-dir>` to combine tables and chart the reference settings. `results/small_medium/REPORT_BRIEF.md` records the scope and limitations of the current local measurements. Measured results are ignored by Git and must be preserved separately.
+Dataset files and newly generated results are excluded from Git. The published table contains per-method summaries. Original per-query artifacts and full run manifests are not included in the repository. Published timing estimates use limited samples; see the [results brief](results_published/RESULTS.md).

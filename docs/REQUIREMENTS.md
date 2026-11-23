@@ -1,6 +1,6 @@
-# Final project requirements and status
+# Research requirements and status
 
-The project evaluation currently focuses on the `small` and `medium` profiles. The instructor's general dataset section requires five approved families. A separate final report section mentions at least three. The stricter five-family requirement guides this evaluation.
+The evaluation currently focuses on the `small` and `medium` profiles. The instructor's general dataset section requires five approved families. A separate final report section mentions at least three. The stricter five-family requirement guides this evaluation.
 
 | Requirement | Current evidence | Remaining work |
 | --- | --- | --- |
@@ -20,10 +20,10 @@ The project evaluation currently focuses on the `small` and `medium` profiles. T
 
 ## Evidence locations
 
-- `results/small_medium/all_summaries.csv` combines the small and medium method summaries.
-- `results/small_medium/scaling_latency.svg` compares the reference settings across the two sizes. Small and medium use different numbers of queries and repetitions, so the plot is exploratory.
-- `results/small_medium/REPORT_BRIEF.md` records the scope, findings, and limitations.
-- Each of the three relevant suite directories contains raw per-query CSVs, configuration, summaries, a correctness audit, and figures. Results are ignored by Git and must be preserved separately for review.
+- [Measurements table](../results_published/measurements.csv) combines the small and medium method summaries.
+- [Scaling figure](../results_published/figures/scaling_latency.svg) compares reference settings across the two sizes. Small and medium use different numbers of queries and repetitions, so the plot is exploratory.
+- [Results brief](../results_published/RESULTS.md) records the scope, findings, and limitations.
+- Per-query records and run manifests remain with the original experiment artifacts and are not included in this repository.
 
 ## Limitations for final interpretation
 

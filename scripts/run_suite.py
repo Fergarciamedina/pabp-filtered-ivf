@@ -9,11 +9,11 @@ import json
 import tempfile
 from pathlib import Path
 
-from prepare_small import METRICS, add_storage_options, prepare_dataset
+from prepare_datasets import METRICS, add_storage_options, prepare_dataset
 from run_benchmark import (add_paths, checked_run_id, environment, execute_cases, load_labels,
                            load_workload, profile_counts, validate_measurement_options, validate_scenario)
 from summarize import SUMMARY_COLUMNS
-from build_colab_file import source_fingerprint
+from provenance import source_fingerprint
 
 
 def default_experiment() -> dict:

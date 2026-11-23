@@ -1,0 +1,15 @@
+"""Record the source files that determine an experiment run."""
+import hashlib
+from pathlib import Path
+
+
+def source_fingerprint() -> str:
+    root = Path(__file__).resolve().parents[1]
+    files = ('src/pabp/search.py', 'scripts/summarize.py', 'scripts/prepare_hdf5.py',
+             'scripts/prepare_datasets.py', 'scripts/run_benchmark.py', 'scripts/run_suite.py',
+             'scripts/provenance.py', 'requirements.txt')
+    digest = hashlib.sha256()
+    for name in files:
+        digest.update(name.encode())
+        digest.update((root / name).read_bytes())
+    return digest.hexdigest()

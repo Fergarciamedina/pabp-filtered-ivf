@@ -86,7 +86,7 @@ def main() -> None:
     parser.add_argument("--queries", type=int, default=100)
     parser.add_argument("--metric", choices=("l2", "ip"), required=True)
     parser.add_argument("--source-url", required=True, help="Persistent URL of the original data source")
-    parser.add_argument("--data-dir", type=Path, default=Path(os.environ.get("PABP_DATA_DIR", Path(__file__).resolve().parents[2] / "data")))
+    parser.add_argument("--data-dir", type=Path, default=Path(os.environ.get("PABP_DATA_DIR", Path(__file__).resolve().parents[1] / "data")))
     args = parser.parse_args()
     destination = args.data_dir / args.dataset / "prepared"
     prepare_file(args.source, destination, args.dataset, args.vectors, args.queries,

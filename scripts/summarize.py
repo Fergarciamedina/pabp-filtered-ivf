@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import argparse
 import csv
 import math
 from collections import defaultdict
@@ -10,7 +9,6 @@ from pathlib import Path
 
 
 GROUP_COLUMNS = (
-    "profile",
     "dataset",
     "vector_count",
     "method",
@@ -43,19 +41,6 @@ def percentile(values: list[float], percentage: float) -> float:
     lower = math.floor(position)
     upper = math.ceil(position)
     return ordered[lower] + (ordered[upper] - ordered[lower]) * (position - lower)
-
-
-def read_rows(path: Path) -> list[dict[str, str]]:
-    with path.open(newline="", encoding="utf-8") as handle:
-        reader = csv.DictReader(handle)
-        required = set(GROUP_COLUMNS + VALUE_COLUMNS)
-        missing = required.difference(reader.fieldnames or [])
-        if missing:
-            raise ValueError(f"Missing columns: {', '.join(sorted(missing))}")
-        rows = list(reader)
-    if not rows:
-        raise ValueError("No measured query rows found")
-    return rows
 
 
 def summarize(rows: list[dict[str, str]]) -> list[dict[str, str | int | float]]:
@@ -97,7 +82,7 @@ def write_outputs(records: list[dict[str, str | int | float]], output_dir: Path)
         writer.writeheader()
         writer.writerows(records)
 
-    columns = ("profile", "dataset", "method", "selectivity", "queries", "timed_searches",
+    columns = ("vector_count", "dataset", "method", "selectivity", "queries", "timed_searches",
                "mean_recall_at_10", "mean_completeness", "p50_latency_ms", "p95_latency_ms",
                "qps_sequential", "mean_ids_examined", "block_skip_fraction")
     lines = ["# Measured search results", "", "| " + " | ".join(columns) + " |", "| " + " | ".join("---" for _ in columns) + " |"]
@@ -105,15 +90,3 @@ def write_outputs(records: list[dict[str, str | int | float]], output_dir: Path)
         cells = [f"{record[column]:.4f}" if isinstance(record[column], float) else str(record[column]) for column in columns]
         lines.append("| " + " | ".join(cells) + " |")
     (output_dir / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", type=Path, required=True, help="Measured per-query CSV")
-    parser.add_argument("--output-dir", type=Path, required=True)
-    args = parser.parse_args()
-    write_outputs(summarize(read_rows(args.input)), args.output_dir)
-
-
-if __name__ == "__main__":
-    main()

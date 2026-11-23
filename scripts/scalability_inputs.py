@@ -59,12 +59,19 @@ def ensure_sources(root: Path, dataset: str, count: int, download: bool, reserve
     return folder
 
 
-def stage_arrays(dataset: str, count: int, queries: int, sources: Path, stage: Path,
-                 results: Path, reserve_gb: float) -> Path:
-    family = stage / dataset
-    family.mkdir()
-    (family / 'source').symlink_to(sources.resolve(), target_is_directory=True)
-    return prepare_dataset(dataset, 'scale', count, queries, stage, results, reserve_gb, 100, 4)
+def stage_arrays(dataset: str, count: int, queries: int, sources: Path, stage: Path) -> Path:
+    destination = stage / 'vectors'
+    prepare_dataset(dataset, count, queries, sources, destination)
+    return destination
+
+
+def load_mask(folder: Path, count: int, distribution: str, selectivity: float,
+              seed: int, prefix_sha: str) -> tuple[np.ndarray, Path]:
+    path = folder / metadata_filename(distribution, selectivity, seed, prefix_sha)
+    labels = np.load(path, allow_pickle=False)
+    if labels.dtype != np.bool_ or labels.shape != (count,) or int(labels.sum()) != round(count * selectivity):
+        raise ValueError(f'Invalid eligibility mask: {path}')
+    return labels, path
 
 
 def prefix_checksums(base: np.ndarray, counts: list[int]) -> dict:
@@ -111,9 +118,14 @@ def save_prefix_masks(folder: Path, scores: dict, count: int, selectivities: set
         # Stable sorting resolves equal scores by source ID.
         ranked = np.argsort(values[:count], kind='stable')
         for value, path in missing:
-            labels = np.zeros(count, dtype=np.bool_)
-            labels[ranked[:round(count * value)]] = True
+            labels = ranked_mask(ranked, value)
             with tempfile.TemporaryDirectory(dir=folder) as work:
                 output = Path(work) / path.name
                 np.save(output, labels)
                 output.replace(path)
+
+
+def ranked_mask(ranked_ids: np.ndarray, selectivity: float) -> np.ndarray:
+    labels = np.zeros(len(ranked_ids), dtype=np.bool_)
+    labels[ranked_ids[:round(len(labels) * selectivity)]] = True
+    return labels

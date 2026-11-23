@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
 
 import h5py
@@ -76,23 +74,3 @@ def prepare_file(source: Path, destination: Path, dataset: str, vectors: int,
     }
     (temporary / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     temporary.replace(destination)
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, required=True, help="Local HDF5 file with train and test arrays")
-    parser.add_argument("--dataset", required=True, help="Repository dataset ID")
-    parser.add_argument("--vectors", type=int, required=True, help="First N base vectors to retain")
-    parser.add_argument("--queries", type=int, default=100)
-    parser.add_argument("--metric", choices=("l2", "ip"), required=True)
-    parser.add_argument("--source-url", required=True, help="Persistent URL of the original data source")
-    parser.add_argument("--data-dir", type=Path, default=Path(os.environ.get("PABP_DATA_DIR", Path(__file__).resolve().parents[1] / "data")))
-    args = parser.parse_args()
-    destination = args.data_dir / args.dataset / "prepared"
-    prepare_file(args.source, destination, args.dataset, args.vectors, args.queries,
-                 args.metric, args.source_url)
-    print(destination)
-
-
-if __name__ == "__main__":
-    main()

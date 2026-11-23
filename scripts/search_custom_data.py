@@ -14,9 +14,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from pabp.categorical_blocks import build_categorical_blocks, category_lookup, search_categorical
 from pabp.search import (bitmap_selector, build_ivf, exact_prefilter,
-                         faiss_bitmap, ivf_postfilter, list_ids, make_labels)
+                         faiss_bitmap, ivf_postfilter, list_ids)
 from runtime_resources import require_memory
 from prepare_hdf5 import sha256
+from scalability_inputs import metadata_scores, ranked_mask
 
 METHODS = ('exact_prefilter', 'ivf_postfilter', 'faiss_bitmap', 'pabp')
 parser = argparse.ArgumentParser(description=__doc__)
@@ -52,7 +53,8 @@ if (base_all.ndim != 2 or query_all.ndim != 2 or base_all.shape[1] != query_all.
     raise ValueError('Base and queries must be float32 matrices with matching dimensions')
 if (not 1 <= args.vectors <= len(base_all) or not 1 <= args.query_count <= len(query_all)
         or not 1 <= args.nprobe <= args.nlist <= args.vectors
-        or args.block_size < 1 or args.candidate_budget < 1 or not 0 <= args.selectivity <= 1):
+        or args.block_size < 1 or args.candidate_budget < 1 or args.seed < 0
+        or not 0 <= args.selectivity <= 1):
     raise ValueError('Invalid vector count, query count, selectivity, or search parameters')
 require_memory(args.vectors, base_all.shape[1])
 base = base_all[:args.vectors]
@@ -74,7 +76,8 @@ elif args.mask:
     if labels.dtype != np.bool_ or labels.shape != (len(base),):
         raise ValueError('Mask must have boolean type and exactly one value per indexed vector')
 else:
-    labels = make_labels(base, args.selectivity, args.distribution, args.seed)
+    scores = metadata_scores(base, {args.distribution}, args.seed)[args.distribution]
+    labels = ranked_mask(np.argsort(scores, kind="stable"), args.selectivity)
 if args.categories is None:
     categories = labels.astype(np.uint8)
     allowed = 1 << 1

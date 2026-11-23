@@ -1,46 +1,47 @@
 # Reproducing the evaluation
 
-| Location | Purpose |
-| --- | --- |
-| GitHub | Code, dependency pins, experiment configurations, documentation, and measured summaries |
-| Drive source store | One official HDF5 file per ANN-Benchmarks family or the required pinned Cohere shards |
-| Colab runtime disk | One temporary float32 base and query pair for the active family |
-| Drive result store | Plans, resolved sizes, predicate masks, per-scenario outputs, and figures |
-
-## Colab CPU workflow
-
-Open the portable notebook and select **Run all** on a CPU runtime. Authorize Drive. The portable notebook contains the exact code revision. The [repository notebook](../notebooks/filtered_search_colab.ipynb) also supports authenticated cloning with the Colab secret `PABP_GITHUB_TOKEN`. [Colab resource limits](https://research.google.com/colaboratory/faq.html#resource-limits)
-
 ```mermaid
 flowchart LR
-    SOURCE["Persistent source on Drive"] --> STAGE["One temporary array per family"]
-    STAGE --> PREFIX["Views of the first N rows"]
-    PREFIX --> RUN["B1–B4 with fixed queries"]
-    RUN --> DRIVE["Scenario checkpoints on Drive"]
+    SOURCE["Retained dataset sources"] --> STAGE["Temporary arrays for one family"]
+    STAGE --> PREFIX["Memory-mapped prefixes by N"]
+    PREFIX --> RUN["B1–B4 on CPU"]
+    RUN --> OUTPUT["Scenario CSVs, manifests and checkpoints"]
+    OUTPUT --> AUDIT["Audit and SVG comparisons"]
 ```
 
-The notebook uses `MyDrive/pabp-evaluation/sources/` for one retained source per family. It checks for existing files before downloading, including the original flat Drive layout. Results appear in `MyDrive/pabp-evaluation/results/suites/categorical_by_n/`. Preparation and timed search use local runtime arrays. Drive I/O is outside the timed queries.
+## Local execution
 
-The notebook checks current RAM and disk at planning time. It records unavailable sizes under `skipped_resources` rather than silently substituting a different count. A campaign keeps its selected workloads on resume. If a later runtime cannot accommodate a saved size, it stops before staging that family. Use a new campaign ID to add sizes under a different resource budget. Keep one runtime active per campaign.
+Follow the [README commands](../README.md#install) to install dependencies and run the SIFT validation. Omit `--dataset` to select all five families. Change indexed counts with `--sizes` or pass a JSON configuration with `--config`. A configuration may override any field in the [full protocol](../configs/scalability.json). Use a fresh `--run-id` for changed inputs or settings.
 
-## Local commands
+The benchmark checks available RAM and temporary disk space before staging each family. `--min-local-free-gb` sets the disk reserve for staging. `--min-source-free-gb` sets the reserve when downloading a missing source. Both default to 25 decimal GB. Use `--fit-resources` to record workloads that do not fit the available capacity and proceed with the rest. [Source locations](DATA_STATUS.md#source-layout)
 
-Install Python 3.11 with `requirements-analysis.txt` and place the originals under your data directory.
+## Google Colab CPU
+
+Open the [Colab notebook](../notebooks/filtered_search_colab.ipynb), select a CPU runtime, choose **Run all** and authorize Drive. For a repository that requires authentication, grant the notebook access to a Colab secret named `PABP_GITHUB_TOKEN` with repository read access.
+
+Drive stores sources under `MyDrive/pabp-evaluation/sources/` and outputs under `MyDrive/pabp-evaluation/results/suites/scalability/`. The runtime stages temporary arrays on its own disk. The notebook pins the selected Git revision for a campaign and records the available RAM, disk, selected counts and any resource exclusions. Resume with **Run all** on the same campaign. Use a new campaign ID to schedule additional sizes after exclusions. [Colab runtime limits](https://research.google.com/colaboratory/faq.html#resource-limits)
+
+## Outputs and recovery
+
+| Output | Contents |
+| --- | --- |
+| `plan.json` | Resolved indexed counts, parameter sweep, random seed, resource exclusions and source-code fingerprint |
+| `progress.json` | Completed dataset and count pairs |
+| `cases/n<N>/<dataset_id>/` | Atomic scenario outputs with per-query measurements, summaries and run manifests |
+| `predicates/<dataset_id>/n<N>/` | Seeded eligibility masks used to validate resumed scenarios |
+| `suite_summary.csv` and `b3_b4_comparison.csv` | Method-level summaries and paired bitmap/PABP measurements |
+| `correctness_audit.json` and `comparison/` | Recomputed quality metrics, reference table and SVG figures |
+
+Resume with the same run ID, configuration and code. The runner verifies input and predicate checksums for completed scenarios within a partially completed dataset and count. Use the same machine for timing comparisons. The scaling figures connect latency measurements only within the same CPU and platform group. For a partial campaign, `--stage export` regenerates summary tables and records the completion count.
+
+## Custom vectors
+
+Supply separate base and query matrices with dtype `float32` and matching dimensions. Each base row is its vector ID. Use `l2` for squared Euclidean distance or `ip` for inner product. Normalize both matrices before using inner product for cosine.
 
 ```bash
-PYTHONPATH=src python -m unittest discover -s tests
-python scripts/run_scalability.py --stage plan
-python scripts/run_scalability.py --stage run --data-dir /path/to/data \
-  --dataset sift_128 --sizes 100000 250000 --run-id sift_by_n
-python scripts/analyze_results.py --suite results/suites/sift_by_n --check-only
-python scripts/plot_scalability.py --input results/suites/sift_by_n/suite_summary.csv \
-  --output results/suites/sift_by_n/comparison
+python scripts/search_custom_data.py --base /path/to/base.npy --queries /path/to/queries.npy \
+  --vectors 100000 --query-count 20 --metric l2 \
+  --methods exact_prefilter ivf_postfilter faiss_bitmap pabp --output results/custom
 ```
 
-Use `--resume` with the same options to continue. Completed size groups are recorded in `progress.json`. Within an incomplete size group, existing scenarios are checked against the configuration, prefix, query, and predicate hashes and then skipped. The staging maximum can change after interruption without changing the identity of a smaller prefix. Each scenario stores the environment and runtime session. Latency plots distinguish CPU and platform groups.
-
-The default campaign uses [scalability.json](../configs/scalability.json). The local verification used [scalability_validation.json](../configs/scalability_validation.json) to keep its duration low. The local resume test restaged smaller SIFT and Cohere prefixes and reran only the two missing scenarios. The previous workflow was also tested with an isolated local dependency installation. Authenticated execution of the full size grid on Colab remains pending.
-
-## Historical reproduction
-
-The published active-mask results were measured at `cff7474`. The earlier categorical small and scale results were measured with the runner published at `c00f650`. Each version and config is documented in [results](RESULTS.md). The historical CLI remains available when prepared profile arrays are needed. The current prefix protocol uses a different predicate-ranking scheme and should be analyzed as its own campaign.
+Use `--categories` for an integer NumPy array with one category ID in `[0, 63]` per base row and `--allowed-categories` for the matching IDs. Alternatively, pass `--mask` with one Boolean per indexed row. The default predicate uses a ranked synthetic selection. The command saves per-query measurements and input checksums.

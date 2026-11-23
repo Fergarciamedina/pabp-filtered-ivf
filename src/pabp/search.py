@@ -43,29 +43,6 @@ def list_ids(index: faiss.IndexIVFFlat) -> list[np.ndarray]:
     return lists
 
 
-def make_labels(base: np.ndarray, selectivity: float, distribution: str, seed: int) -> np.ndarray:
-    if not 0 <= selectivity <= 1:
-        raise ValueError("selectivity must be between zero and one")
-    count = len(base)
-    eligible_count = round(count * selectivity)
-    labels = np.zeros(count, dtype=np.bool_)
-    if distribution == "random":
-        chosen = np.random.default_rng(seed).choice(count, eligible_count, replace=False)
-    elif distribution == "correlated":
-        # A fixed projection ties labels to vector space without depending on the IVF configuration.
-        direction = np.random.default_rng(seed).standard_normal(base.shape[1]).astype(np.float32)
-        direction /= np.linalg.norm(direction)
-        projections = np.empty(count, dtype=np.float32)
-        for start in range(0, count, 8192):
-            end = min(start + 8192, count)
-            projections[start:end] = base[start:end] @ direction
-        chosen = np.lexsort((np.arange(count), projections))[:eligible_count]
-    else:
-        raise ValueError("distribution must be 'random' or 'correlated'")
-    labels[chosen] = True
-    return labels
-
-
 def metadata_filename(distribution: str, selectivity: float, seed: int, base_sha256: str) -> str:
     basis_points = round(selectivity * 10000)
     if abs(selectivity - basis_points / 10000) > 1e-12:
@@ -113,38 +90,6 @@ def faiss_bitmap(index: faiss.IndexIVFFlat, query: np.ndarray, selector: faiss.I
         _, probed = index.quantizer.search(query[None], nprobe)
         examined = sum(len(lists[list_id]) for list_id in probed[0] if list_id >= 0)
     return SearchResult([int(vector_id) for vector_id in found[0] if vector_id >= 0], examined)
-
-
-def build_pabp(lists: list[np.ndarray], labels: np.ndarray, block_size: int) -> list[list[tuple[np.ndarray, bool]]]:
-    if block_size < 1:
-        raise ValueError("block_size must be positive")
-    return [[(ids[start : start + block_size], bool(labels[ids[start : start + block_size]].any()))
-             for start in range(0, len(ids), block_size)] for ids in lists]
-
-
-def search_pabp(index: faiss.IndexIVFFlat, base: np.ndarray, query: np.ndarray, labels: np.ndarray,
-                blocks: list[list[tuple[np.ndarray, bool]]], k: int, nprobe: int, metric: str) -> SearchResult:
-    _, probed = index.quantizer.search(query[None], nprobe)
-    ids_parts = []
-    examined = skipped = 0
-    for list_id in probed[0]:
-        if list_id < 0:
-            continue
-        for ids, may_match in blocks[list_id]:
-            if not may_match:
-                skipped += 1
-                continue
-            examined += len(ids)
-            eligible = ids[labels[ids]]
-            if len(eligible):
-                ids_parts.append(eligible)
-    ids = np.concatenate(ids_parts) if ids_parts else np.empty(0, dtype=np.int64)
-    score_parts = []
-    chunk = max(128, min(8192, 4_000_000 // base.shape[1]))
-    for start in range(0, len(ids), chunk):
-        score_parts.append(_scores(base, ids[start : start + chunk], query, metric))
-    scores = np.concatenate(score_parts) if score_parts else np.empty(0, dtype=np.float32)
-    return SearchResult(_topk(ids, scores, k, metric), examined, skipped)
 
 
 def bitmap_selector(labels: np.ndarray) -> tuple[np.ndarray, faiss.IDSelectorBitmap]:

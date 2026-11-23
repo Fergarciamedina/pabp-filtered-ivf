@@ -1,6 +1,0 @@
-{
-  "queries": 100,
-  "warmup": 5,
-  "repetitions": 3,
-  "seed": 42
-}

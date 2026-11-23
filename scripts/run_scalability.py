@@ -15,11 +15,11 @@ for variable in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'VECLIB_MAXIMUM_THRE
                  'MKL_NUM_THREADS', 'BLIS_NUM_THREADS'):
     os.environ[variable] = '1'
 
-from run_benchmark import (add_paths, checked_run_id, environment, execute_cases,
+from benchmark_cases import (add_paths, checked_run_id, environment, execute_cases,
                            load_workload, validate_measurement_options, validate_scenario)
 from prepare_datasets import COHERE_SHARD_BYTES, DIMENSIONS, METRICS
 from provenance import source_fingerprint
-from run_suite import create_scenarios, default_experiment, export_suite
+from experiment_suite import create_scenarios, export_suite
 from runtime_resources import available_ram_bytes, require_disk, require_memory, required_ram_bytes
 from scalability_inputs import (SOURCE_ROWS, ensure_sources, metadata_scores, prefix_checksums,
                                 save_prefix_masks, stage_arrays)
@@ -41,7 +41,7 @@ def resolve_workloads(datasets, sizes, caps, scenarios):
         for count in sorted({min(size, ceiling) for size in sizes}):
             for scenario in scenarios:
                 validate_scenario(scenario, count)
-            workloads.append({'dataset': dataset, 'base_count': count, 'profile': f'n{count}',
+            workloads.append({'dataset': dataset, 'base_count': count,
                               'metric': METRICS[dataset], 'cases': len(scenarios)})
     return workloads
 
@@ -94,29 +94,26 @@ def run(args, plan, root, run_id):
         sources = ensure_sources(args.source_root, dataset, max_count, args.download,
                                  int(args.min_source_free_gb * GB))
         with tempfile.TemporaryDirectory(prefix=f'pabp-{dataset}-', dir=args.work_dir) as work:
-            args.data_dir = Path(work)
-            prepared = stage_arrays(dataset, max_count, args.queries, sources, args.data_dir,
-                                    root, args.min_local_free_gb)
+            prepared = stage_arrays(dataset, max_count, args.queries, sources, Path(work))
             full, queries, info = load_workload(prepared, dataset, max_count, args.queries, METRICS[dataset])
             prefix_hashes = prefix_checksums(full, [item['base_count'] for item in workloads])
             scores = metadata_scores(full, distributions, args.seed)
             predicates = root / 'predicates' / dataset
             predicates.mkdir(parents=True, exist_ok=True)
-            (args.data_dir / dataset / 'metadata').symlink_to(predicates, target_is_directory=True)
             stage_manifest = info['dataset_manifest']
             for workload in workloads:
-                count, profile = workload['base_count'], workload['profile']
+                count = workload['base_count']
+                size_name = f'n{count}'
                 key = f'{dataset}/{count}'
-                args.resolved_count = count
-                save_prefix_masks(predicates / profile, scores, count, selectivities, args.seed, prefix_hashes[count])
+                save_prefix_masks(predicates / size_name, scores, count, selectivities, args.seed, prefix_hashes[count])
                 prefix_info = {
                     **info, 'base_sha256': prefix_hashes[count], 'base_hash_scope': 'little_endian_float32_prefix_rows_v1',
                     'staged_base_sha256': stage_manifest['base_sha256'], 'staged_base_count': max_count,
                     'predicate_model': 'stable_id_ranking_v1',
                 }
                 print(f'{dataset}: N={count:,}, queries={len(queries)}, repetitions={args.repetitions}', flush=True)
-                execute_cases(args, profile, dataset, scenarios, root / 'cases' / profile / dataset,
-                              run_id, host, args.resume, workload=(full[:count], queries, prefix_info))
+                execute_cases(args, dataset, scenarios, root / 'cases' / size_name / dataset,
+                              predicates / size_name, run_id, host, (full[:count], queries, prefix_info))
                 state['completed'].append(key)
                 save_json(status_file, state)
             del full, queries, scores
@@ -132,7 +129,7 @@ def main():
     parser.add_argument('--dataset', nargs='+', choices=DIMENSIONS, default=list(DIMENSIONS))
     parser.add_argument('--sizes', nargs='+', type=int, help='Desired base counts')
     parser.add_argument('--config', type=Path, default=ROOT / 'configs/scalability.json')
-    parser.add_argument('--run-id', default='categorical_by_n')
+    parser.add_argument('--run-id', default='scalability')
     parser.add_argument('--stage', choices=('plan', 'run', 'export'), default='plan')
     parser.add_argument('--download', action='store_true', help='Retain missing originals in the source store')
     parser.add_argument('--fit-resources', action='store_true', help='Record and skip sizes that do not fit')
@@ -142,23 +139,22 @@ def main():
     args = parser.parse_args()
     if not all(0 <= limit < float('inf') for limit in (args.min_local_free_gb, args.min_source_free_gb)):
         parser.error('Disk reserves must be finite and nonnegative')
-    args.suite = True
-    args.pabp_variant = 'categorical'
     args.source_root = args.data_dir.resolve()
     root = args.results_dir.resolve() / 'suites' / checked_run_id(args.run_id)
     path = root / 'plan.json'
     if args.stage == 'export':
         export_suite(root, json.loads(path.read_text(encoding='utf-8')))
         return
+    config = json.loads((ROOT / 'configs/scalability.json').read_text(encoding='utf-8'))
     overrides = json.loads(args.config.read_text(encoding='utf-8'))
-    sizes = args.sizes or overrides.pop('sizes')
-    overrides.pop('sizes', None)
-    caps = overrides.pop('family_caps', {})
-    config = default_experiment()
     unknown = set(overrides) - set(config)
     if unknown:
         parser.error(f'Unknown experiment settings: {sorted(unknown)}')
     config.update(overrides)
+    sizes = config.pop('sizes')
+    if args.sizes is not None:
+        sizes = args.sizes
+    caps = config.pop('family_caps')
     if not sizes or any(type(size) is not int or size < 1 for size in sizes):
         parser.error('Sizes must be positive integers')
     if any(name not in DIMENSIONS or type(cap) is not int or cap < 1 for name, cap in caps.items()):
@@ -168,11 +164,11 @@ def main():
             parser.error(f'{key} must be an integer')
         setattr(args, key, config[key])
     validate_measurement_options(args)
-    scenarios = create_scenarios(config, full=False)
+    scenarios = create_scenarios(config)
     datasets = list(dict.fromkeys(args.dataset))
     requested = resolve_workloads(datasets, sizes, caps, scenarios)
     plan = {
-        'schema_version': 4, 'pabp_variant': args.pabp_variant, 'design': 'nested_source_prefixes',
+        'schema_version': 5, 'pabp_variant': 'categorical', 'design': 'nested_source_prefixes',
         'code_sha256': source_fingerprint(), 'settings': config, 'scenarios': scenarios,
         'requested_sizes': sorted(set(sizes)), 'family_caps': caps, 'datasets': datasets,
         'requested_workloads': requested, 'requested_case_count': sum(x['cases'] for x in requested),

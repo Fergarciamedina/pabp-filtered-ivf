@@ -1,123 +1,158 @@
-"""Create comparison figures and tables from published scenario summaries."""
+"""Export reference comparisons and SVG figures from an indexed-count campaign."""
 from __future__ import annotations
 
 import argparse
+from collections import defaultdict
 import csv
+import json
 from pathlib import Path
 
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-plt.rcParams.update({"svg.fonttype": "none", "font.size": 10})
+plt.rcParams.update({'svg.fonttype': 'none', 'font.size': 10, 'svg.hashsalt': 'pabp'})
 
-METHODS = {'exact_prefilter': 'B1 Exact', 'ivf_postfilter': 'B2 Post-filter',
-           'faiss_bitmap': 'B3 Bitmap', 'pabp': 'B4 PABP'}
-COLORS = {'exact_prefilter': '#6a4c93', 'ivf_postfilter': '#d97706',
-          'faiss_bitmap': '#167a91', 'pabp': '#bd3155'}
-DATASETS = ('sift_128', 'gist_960', 'deep_96', 'glove_100', 'cohere_wikipedia')
-SELECTIVITIES = (0.5, 0.1, 0.01, 0.001)
+METHODS = {
+    'exact_prefilter': ('B1 Exact', '#6a4c93'),
+    'ivf_postfilter': ('B2 Post-filter', '#d97706'),
+    'faiss_bitmap': ('B3 Bitmap', '#167a91'),
+    'pabp': ('B4 PABP', '#bd3155'),
+}
+DATASETS = {
+    'sift_128': 'SIFT', 'gist_960': 'GIST', 'deep_96': 'Deep',
+    'glove_100': 'GloVe', 'cohere_wikipedia': 'Cohere Wikipedia',
+}
+MEASURES = (
+    ('mean_recall_at_10', 'Filtered Recall@10', 'recall', False),
+    ('p50_latency_ms', 'Median query latency (ms)', 'latency', True),
+)
 
 
-def reference(row):
-    return (int(row['nlist']) == 128 and int(row['nprobe']) == 8
-            and int(row['block_size']) == 64 and int(row['candidate_budget']) == 100)
+def save_figure(fig, output: Path) -> None:
+    fig.savefig(output, bbox_inches='tight', metadata={'Date': None})
+    plt.close(fig)
+    output.write_text('\n'.join(line.rstrip() for line in output.read_text().splitlines()) + '\n')
 
 
-def profile_order(name):
-    if name.startswith('n') and name[1:].isdigit():
-        return 1, int(name[1:])
-    return 0, ('small', 'medium', 'large', 'scale').index(name)
+def plot_selectivity(index, count, families, selectivities, distribution, output):
+    for metric, label, filename, log in MEASURES:
+        fig, grid = plt.subplots(2, 3, figsize=(9.3, 5.8), sharey=True, layout='constrained')
+        for ax, dataset in zip(grid.flat, families):
+            for method, (name, color) in METHODS.items():
+                values = [float(index[(count, dataset, distribution, s, method)][metric]) for s in selectivities]
+                ax.plot(range(len(values)), values, marker='o', color=color, label=name)
+            ax.set_title(DATASETS[dataset])
+            ax.set_xlabel('Selectivity (%)')
+            ax.set_xticks(range(len(selectivities)), [f'{100 * s:g}' for s in selectivities])
+            ax.grid(alpha=.2)
+            if log:
+                ax.set_yscale('log')
+            else:
+                ax.set_ylim(-.03, 1.05)
+        for ax in list(grid.flat)[len(families):]:
+            ax.set_axis_off()
+        grid[1, 2].legend(*grid[0, 0].get_legend_handles_labels(), loc='center', frameon=False)
+        fig.suptitle(f'{count:,} indexed vectors · {distribution} metadata')
+        fig.supylabel(label)
+        save_figure(fig, output / f'n{count}_{filename}_by_selectivity.svg')
+
+    fig, grid = plt.subplots(2, 2, figsize=(7.8, 6.1), sharex=True, sharey=True, layout='constrained')
+    for ax, (method, (title, _)) in zip(grid.flat, METHODS.items()):
+        for dataset in families:
+            rows = [index[(count, dataset, distribution, s, method)] for s in selectivities]
+            ax.plot([float(row['mean_recall_at_10']) for row in rows],
+                    [float(row['p50_latency_ms']) for row in rows], marker='o',
+                    color=plt.get_cmap('tab10').colors[list(DATASETS).index(dataset)], label=DATASETS[dataset])
+        ax.set_title(title)
+        ax.set_yscale('log')
+        ax.set_xlim(-.03, 1.05)
+        ax.grid(alpha=.2)
+    grid[0, 0].legend(loc='best', fontsize=7)
+    fig.suptitle(f'{count:,} indexed vectors · {distribution} metadata')
+    fig.supxlabel('Filtered Recall@10')
+    fig.supylabel('Median query latency (ms)')
+    save_figure(fig, output / f'n{count}_method_tradeoffs.svg')
+
+
+def plot_scaling(rows, distribution, selectivity, output):
+    if len({(r['queries'], r['repetitions'], r['warmup_queries']) for r in rows}) != 1:
+        raise ValueError('Scaling curves require a common query count, repetition count and warmup')
+    query_hashes = defaultdict(set)
+    for row in rows:
+        query_hashes[row['dataset']].add(row['queries_sha256'])
+    if any(len(hashes) != 1 for hashes in query_hashes.values()):
+        raise ValueError('Query inputs changed across sizes')
+
+    for metric, label, filename, log in MEASURES:
+        fig, grid = plt.subplots(2, 3, figsize=(9.3, 5.8), sharey=True, layout='constrained')
+        lines = {}
+        split_hosts = False
+        for ax, (dataset, title) in zip(grid.flat, DATASETS.items()):
+            ax.set_title(title)
+            ax.set_xlabel('Indexed vectors (thousands)')
+            ax.grid(alpha=.2)
+            if log:
+                ax.set_yscale('log')
+            else:
+                ax.set_ylim(-.03, 1.05)
+            for method, (name, color) in METHODS.items():
+                groups = defaultdict(list)
+                for row in rows:
+                    if (row['dataset'], row['method']) == (dataset, method):
+                        host = (row['runtime_cpu'], row['runtime_platform']) if log else ()
+                        groups[host].append((int(row['vector_count']), float(row[metric])))
+                for group in groups.values():
+                    x, y = zip(*sorted(group))
+                    line, = ax.plot([n / 1000 for n in x], y, marker='o', color=color, label=name)
+                    lines[method] = line
+                split_hosts |= len(groups) > 1
+        grid[1, 2].set_axis_off()
+        grid[1, 2].legend(lines.values(), [METHODS[m][0] for m in lines], loc='center', frameon=False,
+                          title='Separate curves by host' if split_hosts else None)
+        fig.suptitle(f'{distribution.capitalize()} metadata · {100 * selectivity:g}% selectivity')
+        fig.supylabel(label)
+        save_figure(fig, output / f'{filename}_by_n.svg')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--input', type=Path, default=Path('results_published/measurements.csv'))
-    parser.add_argument('--output', type=Path, default=Path('results_published'))
+    parser.add_argument('--suite', type=Path, required=True)
+    parser.add_argument('--output', type=Path, help='Defaults to <suite>/comparison')
+    parser.add_argument('--distribution', choices=('random', 'correlated'), default='random')
+    parser.add_argument('--selectivity', type=float, default=.01, help='Selectivity for the scaling figures')
     args = parser.parse_args()
-    with args.input.open(newline='', encoding='utf-8') as source:
-        rows = list(csv.DictReader(source))
-    selected = [row for row in rows if reference(row)]
-    index = {(row['profile'], row['dataset'], row['distribution'], float(row['selectivity']), row['method']): row
-             for row in selected}
-    profiles = sorted({row['profile'] for row in selected}, key=profile_order)
-    datasets = {profile: [dataset for dataset in DATASETS if any(
-        key[:2] == (profile, dataset) for key in index)] for profile in profiles}
-    expected = {(profile, dataset, distribution, selectivity, method)
-                for profile in profiles for dataset in datasets[profile]
-                for distribution in ('random', 'correlated') for selectivity in SELECTIVITIES
-                for method in METHODS}
-    if not selected or len(selected) != len(index) or set(index) != expected:
-        raise ValueError('Expected all four methods and reference predicates for each reported dataset and profile')
-    args.output.mkdir(parents=True, exist_ok=True)
-    figures = args.output / 'figures'
+    plan = json.loads((args.suite / 'plan.json').read_text())
+    settings = plan['settings']
+    selectivities = sorted(set(settings['selectivities']), reverse=True)
+    if args.distribution not in settings['distributions'] or args.selectivity not in selectivities:
+        parser.error('Choose a distribution and selectivity present in the plan')
+    anchor = {'nlist': settings['nlist'], **settings['anchor']}
+    with (args.suite / 'suite_summary.csv').open(newline='', encoding='utf-8') as source:
+        rows = [r for r in csv.DictReader(source) if all(int(r[k]) == v for k, v in anchor.items())]
+    index = {(int(r['vector_count']), r['dataset'], r['distribution'], float(r['selectivity']), r['method']): r
+             for r in rows}
+    workloads = {(w['base_count'], w['dataset']) for w in plan['workloads']}
+    expected = {(count, dataset, distribution, s, method)
+                for count, dataset in workloads for distribution in settings['distributions']
+                for s in selectivities for method in METHODS}
+    if not rows or len(rows) != len(index) or set(index) != expected:
+        raise ValueError('Expected all four methods and all reference predicates for each planned indexed count')
+    output = args.output or args.suite / 'comparison'
+    figures = output / 'figures'
     figures.mkdir(parents=True, exist_ok=True)
-
-    for profile in profiles:
-        for measure, ylabel, filename, log in (
-            ('p50_latency_ms', 'Median query latency (ms)', 'latency', True),
-            ('mean_recall_at_10', 'Filtered Recall@10', 'recall', False),
-        ):
-            fig, grid = plt.subplots(2, 3, figsize=(9.3, 5.8), sharey=True, layout='constrained')
-            axes = list(grid.flat)
-            for ax, dataset in zip(axes, datasets[profile]):
-                for method, label in METHODS.items():
-                    values = [float(index[(profile, dataset, 'random', s, method)][measure]) for s in SELECTIVITIES]
-                    ax.plot(range(4), values, color=COLORS[method], marker='o', label=label, linewidth=1.4)
-                ax.set_title(dataset.replace('_', ' '))
-                ax.set_xticks(range(4), ['50', '10', '1', '0.1'])
-                ax.set_xlabel('Selectivity (%)')
-                if log:
-                    ax.set_yscale('log')
-                else:
-                    ax.set_ylim(-0.03, 1.05)
-                ax.grid(alpha=.2, which='both')
-            for ax in axes[len(datasets[profile]):]:
-                ax.set_axis_off()
-            axes[-1].legend(*axes[0].get_legend_handles_labels(), loc='center', frameon=False)
-            fig.supylabel(ylabel)
-            fig.savefig(figures / f'{profile}_{filename}_all_methods.svg', bbox_inches='tight')
-            plt.close(fig)
-
-    for profile in profiles:
-        fig, grid = plt.subplots(2, 2, figsize=(7.8, 6.1), sharex=True, sharey=True, layout='constrained')
-        palette = plt.get_cmap('tab10').colors
-        for ax, (method, title) in zip(grid.flat, METHODS.items()):
-            for dataset in datasets[profile]:
-                subset = [index[(profile, dataset, 'random', selectivity, method)]
-                          for selectivity in SELECTIVITIES]
-                ax.plot([float(row['mean_recall_at_10']) for row in subset],
-                        [float(row['p50_latency_ms']) for row in subset], marker='o',
-                        color=palette[DATASETS.index(dataset)], label=dataset, linewidth=1)
-            ax.set_title(title)
-            ax.set_yscale('log')
-            ax.set_xlim(-.03, 1.05)
-            ax.grid(alpha=.2, which='both')
-        grid[0, 0].legend(loc='best', fontsize=7, frameon=True)
-        fig.supxlabel('Filtered Recall@10')
-        fig.supylabel('Median query latency (ms)')
-        fig.savefig(figures / f'{profile}_method_tradeoffs.svg', bbox_inches='tight')
-        plt.close(fig)
-
-    table = args.output / 'reference_comparison.csv'
-    with table.open('w', newline='', encoding='utf-8') as output:
-        fields = ('profile', 'dataset', 'distribution', 'selectivity', 'method', 'vector_count',
-                  'queries', 'timed_searches', 'mean_recall_at_10', 'mean_completeness',
-                  'p50_latency_ms', 'p95_latency_ms', 'qps_sequential', 'mean_ids_examined',
-                  'block_skip_fraction', 'build_seconds', 'pabp_build_seconds', 'peak_rss_bytes',
-                  'pabp_variant', 'faiss_serialized_bytes', 'pabp_summary_bytes', 'pabp_category_bytes',
-                  'b3_b4_matching_id_sets', 'b3_b4_equivalent_scores', 'b3_b4_comparisons',
-                  'runtime_cpu', 'runtime_session')
-        categorical_fields = {'b3_b4_matching_id_sets', 'b3_b4_comparisons'}
-        fields = tuple(field for field in fields if field in rows[0]
-                       and ('pabp_variant' in rows[0] or field not in categorical_fields))
-        writer = csv.DictWriter(output, fieldnames=fields, extrasaction='ignore', lineterminator='\n')
+    for count in sorted({n for n, _ in workloads}):
+        families = [name for name in DATASETS if (count, name) in workloads]
+        plot_selectivity(index, count, families, selectivities, args.distribution, figures)
+    scaling = [row for key, row in index.items() if key[2:4] == (args.distribution, args.selectivity)]
+    plot_scaling(scaling, args.distribution, args.selectivity, figures)
+    table = output / 'reference_comparison.csv'
+    with table.open('w', newline='', encoding='utf-8') as handle:
+        fields = [name for name in rows[0] if name != 'case']
+        writer = csv.DictWriter(handle, fieldnames=fields, extrasaction='ignore', lineterminator='\n')
         writer.writeheader()
-        writer.writerows(sorted(selected, key=lambda r: (profile_order(r['profile']), r['dataset'], r['distribution'],
-                                                        -float(r['selectivity']), list(METHODS).index(r['method']))))
-    for file in figures.glob('*.svg'):
-        file.write_text('\n'.join(line.rstrip() for line in file.read_text().splitlines()) + '\n')
-    print(f'Created {3 * len(profiles)} figures and {table} from {len(selected)} reference method summaries.')
+        writer.writerows(index[key] for key in sorted(index))
+    print(f'Created SVG comparisons and {table} from {len(rows)} reference measurements.')
 
 
 if __name__ == '__main__':

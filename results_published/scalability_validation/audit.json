@@ -1,11 +1,12 @@
 {
-  "run_id": "categorical_n_validation",
-  "code_sha256": "bba3b4f628e9d6d34aed272747406bc2dc5c189e3a1029c7f4ed1cbc69665520",
-  "execution": "local",
-  "cpu": "arm",
-  "platform": "macOS-27.2.1-arm64-arm-64bit",
-  "design": "nested_source_prefixes",
-  "pabp_variant": "categorical",
+  "cases": 560,
+  "method_summaries": 2240,
+  "recall_completeness_rows_checked": 17920,
+  "b3_b4_pairs_checked": 4480,
+  "b3_b4_identical_id_sets": 4480,
+  "independent_float64_first_query_checks_during_run": 80,
+  "run_id": "validation_by_n_current",
+  "code_sha256": "68cb725d14464171bd5a2d5917aa384d07a5e24c238a133e9847633fc52f852a",
   "settings": {
     "selectivities": [
       0.5,
@@ -43,6 +44,8 @@
     "warmup": 1,
     "seed": 42
   },
+  "pabp_variant": "categorical",
+  "design": "nested_source_prefixes",
   "datasets": {
     "cohere_wikipedia": {
       "queries_sha256": "600bc8e5b258c43a044b152caf1cd92b3045ae2fdb4ca76437977627e63363e9",
@@ -80,17 +83,21 @@
       }
     }
   },
-  "scenarios": 560,
-  "method_summaries": 2240,
-  "recall_and_completeness_rows_recomputed": 17920,
-  "b3_b4_identical_id_set_pairs": 4480,
-  "independent_float64_first_query_checks_during_run": 80,
-  "resume_test": {
-    "scenarios_rerun": 2,
-    "scenarios_preserved": 558,
-    "restaged_datasets": [
-      "cohere_wikipedia",
-      "sift_128"
-    ]
+  "environment": {
+    "python": "3.11.17",
+    "faiss": "1.8.0",
+    "numpy": "1.26.4",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "cpu": "arm",
+    "logical_cpus": 10,
+    "host_ram_bytes": null,
+    "faiss_threads": 1,
+    "thread_environment": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "BLIS_NUM_THREADS": "1"
+    }
   }
 }

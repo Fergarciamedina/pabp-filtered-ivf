@@ -1,26 +1,17 @@
-"""Plan, prepare, run, and export the reproducible filtered IVF experiment."""
+"""Construct the parameter sweep and export completed measurements."""
 
 from __future__ import annotations
 
-import argparse
 import csv
 import itertools
 import json
 import tempfile
 from pathlib import Path
 
-from prepare_datasets import METRICS, add_storage_options, prepare_dataset
-from run_benchmark import (add_paths, checked_run_id, environment, execute_cases, load_labels,
-                           load_workload, profile_counts, validate_measurement_options, validate_scenario)
 from summarize import SUMMARY_COLUMNS
-from provenance import source_fingerprint
 
 
-def default_experiment() -> dict:
-    return json.loads((Path(__file__).resolve().parents[1] / "configs" / "experiment.json").read_text())
-
-
-def create_scenarios(config: dict, full: bool) -> list[dict]:
+def create_scenarios(config: dict) -> list[dict]:
     axes = ("nprobe", "block_size", "candidate_budget")
     values = [config[key] for key in ("nprobes", "block_sizes", "candidate_budgets")]
     anchor = config["anchor"]
@@ -29,13 +20,10 @@ def create_scenarios(config: dict, full: bool) -> list[dict]:
             raise ValueError(f"The anchor value for {axis} must be in its configured sweep")
     if type(config["nlist"]) is not int:
         raise ValueError("nlist must be an integer")
-    if full:
-        variants = list(itertools.product(*values))
-    else:
-        variants = [tuple(anchor[axis] for axis in axes)]
-        for axis, choices in zip(axes, values):
-            for choice in choices:
-                variants.append(tuple(choice if name == axis else anchor[name] for name in axes))
+    variants = [tuple(anchor[axis] for axis in axes)]
+    for axis, choices in zip(axes, values):
+        for choice in choices:
+            variants.append(tuple(choice if name == axis else anchor[name] for name in axes))
     if not config["distributions"] or not config["selectivities"]:
         raise ValueError("At least one distribution and selectivity are required")
     scenarios = []
@@ -48,37 +36,20 @@ def create_scenarios(config: dict, full: bool) -> list[dict]:
     return scenarios
 
 
-def suite_plan(args, config: dict) -> dict:
-    scenarios = create_scenarios(config, args.grid == "full")
-    profiles = list(dict.fromkeys(args.profile))
-    datasets = list(dict.fromkeys(args.dataset))
-    workloads = []
-    for profile, dataset in itertools.product(profiles, datasets):
-        target = profile_counts()[profile][dataset]
-        count = min(target, args.vector_limit) if args.vector_limit else target
-        for scenario in scenarios:
-            validate_scenario(scenario, count)
-        workloads.append({"profile": profile, "dataset": dataset, "base_count": count,
-                          "metric": METRICS[dataset], "cases": len(scenarios)})
-    return {"schema_version": 3, "pabp_variant": args.pabp_variant, "grid": args.grid, "settings": config, "workloads": workloads,
-            "scenarios": scenarios, "case_count": len(workloads) * len(scenarios),
-            "code_sha256": source_fingerprint()}
-
-
 def export_suite(root: Path, plan: dict) -> None:
     """Collect completed scenario summaries and paired measurements without running search."""
     summary = []
     pairs = []
     case_fields = ("metric", "dimension", "eligible_count", "repetitions", "warmup_queries",
                    "build_seconds", "list_copy_seconds", "pabp_build_seconds", "bitmap_build_seconds",
-                   "block_count", "summary_bits_bytes_lower_bound",
+                   "block_count",
                    "pabp_python_block_structure_bytes_estimate", "pabp_list_id_copy_bytes",
                    "bitmap_bytes", "peak_rss_bytes", "b3_b4_matching_id_sets", "b3_b4_comparisons",
                    "base_sha256", "queries_sha256", "metadata_sha256", "pabp_variant",
                    "faiss_serialized_bytes", "pabp_summary_bytes", "pabp_category_bytes",
                    "category_metadata_seconds", "b3_b4_equivalent_scores", "runtime_cpu",
                    "runtime_session", "runtime_platform", "base_hash_scope", "predicate_model")
-    key_fields = ("profile", "dataset", "vector_count", "distribution", "selectivity", "nlist",
+    key_fields = ("dataset", "vector_count", "distribution", "selectivity", "nlist",
                   "nprobe", "block_size", "candidate_budget", "run_id")
     for case_manifest in sorted(root.glob("cases/*/*/*/run.json")):
         metadata = json.loads(case_manifest.read_text(encoding="utf-8"))
@@ -146,88 +117,3 @@ def export_suite(root: Path, plan: dict) -> None:
     temporary = root / "analysis.md.partial"
     temporary.write_text("\n".join(lines) + "\n", encoding="utf-8")
     temporary.replace(root / "analysis.md")
-
-
-def suite_main(argv=None):
-    parser = argparse.ArgumentParser(description="Prepare and run the PABP experiment matrix")
-    parser.add_argument("--stage", choices=("plan", "prepare", "run", "all", "export"), default="plan")
-    parser.add_argument("--profile", nargs="+", choices=profile_counts(), default=["small"])
-    parser.add_argument("--dataset", nargs="+", choices=METRICS, default=list(METRICS))
-    parser.add_argument("--grid", choices=("anchored", "full"), default="anchored")
-    parser.add_argument("--config", type=Path, help="JSON file with overrides to the default experiment")
-    parser.add_argument("--run-id")
-    parser.add_argument("--resume", action="store_true")
-    parser.add_argument("--vector-limit", type=int, help="Cap each selected workload at this number of base rows")
-    parser.add_argument("--pabp-variant", choices=("categorical", "mask"), default="categorical")
-    add_paths(parser)
-    add_storage_options(parser)
-    args = parser.parse_args(argv)
-    args.suite = True
-    if args.vector_limit is not None and args.vector_limit < 1:
-        parser.error("--vector-limit must be positive")
-
-    if (args.stage == "export" or args.resume) and not args.run_id:
-        parser.error("--run-id is required for export or resume")
-    run_id = checked_run_id(args.run_id)
-    root = args.results_dir / "suites" / run_id
-    plan_path = root / "plan.json"
-    if args.stage == "export":
-        export_suite(root, json.loads(plan_path.read_text(encoding="utf-8")))
-        print(root / "analysis.md")
-        return
-
-    config = default_experiment()
-    if args.config:
-        overrides = json.loads(args.config.read_text(encoding="utf-8"))
-        unknown = set(overrides) - set(config)
-        if unknown:
-            raise ValueError(f"Unknown experiment settings: {sorted(unknown)}")
-        config.update(overrides)
-    for key in ("queries", "repetitions", "warmup", "seed"):
-        value = config[key]
-        if type(value) is not int:
-            raise ValueError(f"{key} must be an integer")
-        setattr(args, key, value)
-    validate_measurement_options(args)
-    plan = suite_plan(args, config)
-    if args.stage == "plan":
-        print(json.dumps(plan, indent=2))
-        return
-
-    if args.stage in ("run", "all"):
-        host = environment()
-        if args.resume:
-            saved_plan = json.loads(plan_path.read_text(encoding="utf-8"))
-            saved_plan.pop("environment", None)
-            if saved_plan != plan:
-                raise ValueError("The saved plan differs from the current code or settings")
-        else:
-            if root.exists():
-                raise FileExistsError(f"Suite already exists: {root}")
-            root.parent.mkdir(parents=True, exist_ok=True)
-            with tempfile.TemporaryDirectory(prefix=".planning-", dir=root.parent) as temporary:
-                stage = Path(temporary) / "suite"
-                stage.mkdir()
-                (stage / plan_path.name).write_text(json.dumps({**plan, "environment": host}, indent=2) + "\n", encoding="utf-8")
-                stage.rename(root)
-
-    for item in plan["workloads"]:
-        profile, dataset, count = item["profile"], item["dataset"], item["base_count"]
-        args.resolved_count = count
-        if args.stage in ("prepare", "all"):
-            prepared = prepare_dataset(dataset, profile, count, args.queries, args.data_dir, args.results_dir,
-                                       args.min_free_gb, args.max_project_gb, args.max_transfer_gb,
-                                       args.download_hdf5)
-            if args.stage == "prepare":
-                base, queries, info = load_workload(prepared, dataset, count, args.queries, item["metric"])
-                for distribution, selectivity in dict.fromkeys(
-                        (case["distribution"], case["selectivity"]) for case in plan["scenarios"]):
-                    load_labels(base, dict(profile=profile, dataset=dataset, distribution=distribution,
-                                           selectivity=selectivity), args, info["base_sha256"])
-                del base, queries
-        if args.stage in ("run", "all"):
-            execute_cases(args, profile, dataset, plan["scenarios"],
-                          root / "cases" / profile / dataset, run_id, host, args.resume)
-    if args.stage in ("run", "all"):
-        export_suite(root, plan)
-        print(root / "analysis.md", flush=True)

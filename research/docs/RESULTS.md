@@ -7,6 +7,25 @@
 
 The validation uses the reusable categorical-bitset implementation and the same queries at both indexed counts within each dataset family. The measurements describe the validated workloads. Eight timed calls per method and scenario limit the precision of p95 latency. The full campaign is required for conclusions about performance at higher indexed counts. [Evaluation protocol](EXPERIMENTS.md)
 
+## Hardware and timing environment
+
+The 560-scenario validation ran locally on a MacBook Air with an Apple M4, 10 CPU cores and 16 GB unified memory. The recorded runtime used macOS 27.2.1 (arm64), Python 3.11.17, FAISS 1.8.0 and NumPy 1.26.4. FAISS and the numeric thread settings were limited to one thread. The run audit captured the architecture and CPU count. The Mac hardware report confirmed the model, chip and memory because the run's hardware probe returned only `arm` and left RAM blank. Compare absolute latency and QPS within a hardware and runtime setting. [Run audit and versions](../results/scalability_validation/audit.json)
+
+## From one query to the metrics
+
+This example is the first timed repetition of SIFT query 0, the first vector in the HDF5 `test` split. The index contains the first 250,000 training vectors. Random metadata at 1% gives 2,500 eligible base rows. The reference settings are `nprobe=8`, `block_size=64` and B2 candidate budget 100. [All 32 per-query rows for this scenario](../results/scalability_validation/sift_250k_query_output.csv)
+
+| Method | IDs returned | Hits in B1 top 10 | Recall@10 | Completeness | Latency in this call |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| B1 · Exact pre-filter | 10 | 10 | 1.00 | 1.00 | 0.303166 ms |
+| B2 · IVF post-filter | 0 | 0 | 0.00 | 0.00 | 0.153084 ms |
+| B3 · FAISS bitmap | 10 | 8 | 0.80 | 1.00 | 0.024125 ms |
+| B4 · PABP | 10 | 8 | 0.80 | 1.00 | 0.152167 ms |
+
+B3 and PABP returned the same ten IDs. Eight were also in B1's top ten, so recall was `8/10` while completeness was `10/10`. PABP skipped 136 of the 245 probed blocks, or 55.5%. The scenario summary uses the eight timed calls per method for p50, p95 and QPS. [Metric formulas](FORMULAS.md#measurement-formulas)
+
+The benchmark saves row IDs, latency, quality and work counters in each case's `raw.csv`. It saves checksums and settings in `run.json`, and aggregates the raw rows into `suite_summary.csv`. The full local validation contains 17,920 raw records across 560 case CSVs, about 3.25 MB before compression. The runner stores query embeddings once per staged dataset and keeps their provenance in the manifests. [Artifact layout](REPRODUCIBILITY.md#outputs-and-recovery)
+
 ## Measured parameter coverage
 
 The measured-scenarios CSV has one row per completed scenario and includes the case path. Its 560 rows come from the B3–B4 measurements for the local campaign. The measurements were made using revision `a537a5d`. [Measured scenarios](../results/scalability_validation/measured_scenarios.csv)

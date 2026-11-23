@@ -6,6 +6,8 @@ This directory contains the experiment runner, configuration, data preparation, 
 | --- | --- |
 | Inputs, outputs and code for each search block | [Method contracts](docs/BLOCKS.md) |
 | Shared controls, selectivity and metadata generation | [Experimental protocol](docs/EXPERIMENTS.md) |
+| Where the query vectors came from and how many were used | [Query inputs and selection](docs/EXPERIMENTS.md#query-inputs-and-selection) |
+| Machine used and an actual query worked through the metrics | [Hardware and query output](docs/RESULTS.md#hardware-and-timing-environment) |
 | Implemented execution plan | [Scalability configuration](configs/scalability.json) |
 | Every measured combination by family, indexed count and parameter | [560 completed scenarios](results/scalability_validation/measured_scenarios.csv) |
 | Latency, recall and pruning observations | [Results](docs/RESULTS.md) |

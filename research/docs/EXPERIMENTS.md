@@ -43,6 +43,22 @@ PABP preserves the FAISS list assignments and order. It builds a categorical pre
 
 The runner records shared and method-specific settings in each case manifest. A B2 budget change affects only B2's search. A PABP block-size change affects only B4's search. Intermediate work differs by design, so compare recall, completeness and latency under the same scenario and state exactly what each work counter counts. [Block inputs and outputs](BLOCKS.md)
 
+## Query inputs and selection
+
+A query is a real, precomputed source embedding. Indexed vectors and queries come from different source partitions. For a given family, the runner fixes its query prefix across indexed counts, filters, methods and repetitions.
+
+| Family | Indexed rows | Queries used in the local validation |
+| --- | --- | --- |
+| SIFT | First `N` rows of HDF5 `train` | HDF5 `test[0:4]` |
+| GIST | First `N` rows of HDF5 `train` | HDF5 `test[0:4]` |
+| Deep | First `N` rows of HDF5 `train` | HDF5 `test[0:4]` |
+| GloVe | First `N` rows of HDF5 `train` | HDF5 `test[0:4]` |
+| Cohere Wikipedia | First `N` embeddings from shards `0000`–`0005`, in source order | Rows 0–3 of the `emb` column in shard `0006` |
+
+The HDF5 test split holds out the queries from the index. For Cohere, a separate shard plays the same role. Its local query source IDs, in order, are `20231101.simple_944668_0`, `20231101.simple_944668_1`, `20231101.simple_944668_2` and `20231101.simple_944670_0`. Query IDs in the measurement CSV are zero-based positions in the selected query file. Its SHA-256 identifies the exact prepared float32 matrix. [Source inventory](DATA_STATUS.md) · [Query matrix checksums](../results/scalability_validation/audit.json)
+
+The local validation used four distinct queries per family so it could cover the entire 560-case parameter sweep with a short query run. Per method and scenario, it warmed up with query 0 and then timed all four queries twice. That gives eight timed calls and four distinct query vectors in each case, with 20 distinct query inputs across the five families. The full protocol selects the first 100 rows from the same held-out sources, warms up with the first five and times the 100 queries three times per method and scenario. A larger query set gives more evidence about the distribution of latency and recall. [Local configuration](../configs/scalability_validation.json) · [Full configuration](../configs/scalability.json)
+
 ## Scaling protocol
 
 | Variable | Full protocol |
@@ -64,7 +80,17 @@ Selectivity is the fraction of the indexed rows eligible for a filter. For examp
 - **Random.** A row's score is generated from its position and the seed without using its embedding. This tests eligibility that can be scattered across IVF lists and blocks.
 - **Correlated.** A row's score is its projection onto a seeded direction in embedding space. The eligible rows come from one end of that projection, so their placement can align with IVF clusters. This tests whether grouping eligible rows leaves more blocks that can be skipped.
 
-Both distributions use the same eligible count at a given selectivity. Comparing them lets us observe the effect of where eligible rows fall. For each distribution, the joint membership in the four masks becomes one categorical value per row so the block summaries can be reused across filters. These are controlled workload labels. The public API uses the category field supplied by the caller. [Predicate formulas](FORMULAS.md#experimental-predicates)
+Both distributions use the same eligible count at a given selectivity. Comparing them isolates differences in where eligible rows fall under the two generated workloads. Each distribution has its own synthetic categorical column derived from one ranking. With ascending selectivities `[0.1%, 1%, 10%, 50%]`, bit 0 means eligible at 0.1% and bit 3 means eligible at 50%. The masks are nested, so each row has one of these codes.
+
+| Category code | Filter memberships |
+| --- | --- |
+| 0 | Outside the top 50% |
+| 8 | 50% |
+| 12 | 10%, 50% |
+| 14 | 1%, 10%, 50% |
+| 15 | 0.1%, 1%, 10%, 50% |
+
+For example, the 1% predicate allows codes 14 and 15. This encoding gives B1–B4 the same eligible set and lets PABP reuse its per-block summaries across the four filters. These codes represent workload membership. The public API uses the category field supplied by the caller. [Predicate formulas](FORMULAS.md#experimental-predicates)
 
 Use [scalability.json](../configs/scalability.json) for the full protocol or pass `--sizes` to change the indexed counts. The plan records the resolved settings, workload sizes, scenarios, and code hash.
 

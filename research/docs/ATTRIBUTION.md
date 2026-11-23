@@ -36,6 +36,6 @@ Consult each source for its dataset terms.
 
 ## Software and assistance
 
-The principal libraries are [NumPy](https://numpy.org/), [FAISS](https://github.com/facebookresearch/faiss), [h5py](https://www.h5py.org/), and [Apache Arrow / PyArrow](https://arrow.apache.org/docs/python/). Source acquisition uses [curl](https://curl.se/) and the Colab cell uses [Astral uv](https://docs.astral.sh/uv/guides/scripts/) for Python and dependency setup. Version pins are in `requirements.txt`. The benchmark relies on these libraries for indexing, array processing, data loading and installation.
+The principal libraries are [NumPy](https://numpy.org/), [FAISS](https://github.com/facebookresearch/faiss), [h5py](https://www.h5py.org/), and [Apache Arrow / PyArrow](https://arrow.apache.org/docs/python/). Source acquisition uses [curl](https://curl.se/) and the Colab cell uses [Astral uv](https://docs.astral.sh/uv/guides/scripts/) for Python and dependency setup. Version pins are in [the research requirements](../requirements.txt). The benchmark relies on these libraries for indexing, array processing, data loading and installation.
 
 OpenAI Codex assisted with code, documentation, and implementation review. The project author remains responsible for verifying code behavior, source attribution, experimental results, and conclusions.

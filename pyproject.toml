@@ -9,5 +9,11 @@ description = "Predicate-aware block pruning for filtered IVF search"
 requires-python = ">=3.10"
 dependencies = ["numpy==1.26.4", "faiss-cpu==1.8.0", "packaging==24.2"]
 
+[project.optional-dependencies]
+parquet = ["pyarrow==17.0.0"]
+
+[project.scripts]
+pabp-query = "pabp.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]

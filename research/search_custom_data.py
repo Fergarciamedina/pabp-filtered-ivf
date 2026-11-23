@@ -13,8 +13,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from pabp.categorical_blocks import build_categorical_blocks, category_lookup, search_categorical
-from pabp.search import (bitmap_selector, build_ivf, exact_prefilter,
-                         faiss_bitmap, ivf_postfilter, list_ids)
+from pabp.ivf import build_ivf, list_ids
+from pabp.baselines.exact_prefilter import exact_prefilter
+from pabp.baselines.faiss_bitmap import bitmap_selector, faiss_bitmap
+from pabp.baselines.ivf_postfilter import ivf_postfilter
 from runtime_resources import require_memory
 from prepare_hdf5 import sha256
 from scalability_inputs import metadata_scores, ranked_mask

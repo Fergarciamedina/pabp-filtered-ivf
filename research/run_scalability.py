@@ -28,7 +28,7 @@ from runtime_resources import available_ram_bytes, require_disk, require_memory,
 from scalability_inputs import (SOURCE_ROWS, ensure_sources, metadata_scores, prefix_checksums,
                                 save_prefix_masks, stage_arrays)
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parent
 GB = 10**9
 
 

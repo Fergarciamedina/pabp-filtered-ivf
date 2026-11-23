@@ -24,9 +24,10 @@ import faiss
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from pabp.search import (  # noqa: E402
-    _scores, bitmap_selector, build_ivf, exact_prefilter, faiss_bitmap, ivf_postfilter, list_ids,
-)
+from pabp.ivf import _scores, build_ivf, list_ids
+from pabp.baselines.exact_prefilter import exact_prefilter
+from pabp.baselines.faiss_bitmap import bitmap_selector, faiss_bitmap
+from pabp.baselines.ivf_postfilter import ivf_postfilter
 from pabp.categorical_blocks import build_categorical_blocks, category_lookup, search_categorical  # noqa: E402
 from summarize import write_outputs, summarize  # noqa: E402
 from prepare_hdf5 import sha256  # noqa: E402

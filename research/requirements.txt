@@ -4,3 +4,5 @@ faiss-cpu==1.8.0
 h5py==3.11.0
 packaging==24.2
 pyarrow==17.0.0
+
+matplotlib==3.9.4

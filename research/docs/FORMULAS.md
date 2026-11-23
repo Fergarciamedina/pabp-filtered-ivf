@@ -34,11 +34,11 @@ For `CT = 0` and `MRI = 1`, a CT filter yields $A_F=01_2$.
 | B | MRI, MRI, MRI | $10_2$ | $00_2$ | Skip |
 | C | MRI, MRI, CT | $11_2$ | $01_2$ | Check IDs |
 
-[Implementation](../src/pabp/categorical_blocks.py)
+[Implementation](../../src/pabp/categorical_blocks.py)
 
 ## Experimental predicates
 
-For prefix size $N$ and target selectivity $s$, set $m=\operatorname{round}(Ns)$ and select the $m$ smallest scores in the prefix, breaking ties by row ID. For random metadata, each row receives a seeded uniform pseudorandom score. For correlated metadata, the score is $x_i^{\mathsf T}u$, where $u$ is a seeded random unit direction. The realized selectivity is $m/N$. With $r$ selectivity levels in the sweep, the categorical code for row $i$ is $\sum_{j=0}^{r-1}2^j\mathbf{1}(i\in E_j)$. Each predicate then selects all category codes containing its membership bit. The runner builds these workload predicates from the vectors. Direct queries use the supplied category values. [Predicate generation](../scripts/scalability_inputs.py) · [Predicate encoding](../scripts/benchmark_cases.py)
+For prefix size $N$ and target selectivity $s$, set $m=\operatorname{round}(Ns)$ and select the $m$ smallest scores in the prefix, breaking ties by row ID. For random metadata, each row receives a seeded uniform pseudorandom score. For correlated metadata, the score is $x_i^{\mathsf T}u$, where $u$ is a seeded random unit direction. The realized selectivity is $m/N$. With $r$ selectivity levels in the sweep, the categorical code for row $i$ is $\sum_{j=0}^{r-1}2^j\mathbf{1}(i\in E_j)$. Each predicate then selects all category codes containing its membership bit. The runner builds these workload predicates from the vectors. Direct queries use the supplied category values. [Predicate generation](../scalability_inputs.py) · [Predicate encoding](../benchmark_cases.py)
 
 ## Measurement formulas
 
@@ -60,4 +60,4 @@ Let $R_t$ be the result IDs for timed search $t$, $G_t$ the IDs from B1, $K_t=\m
 | Paired B3/B4 comparison | Latency ratio $p_x(\mathrm{B3})/p_x(\mathrm{B4})$, recall or completeness difference $\mathrm{B4}-\mathrm{B3}$, and avoided ID fraction $1-\overline{I}_{\mathrm{B4}}/\overline{I}_{\mathrm{B3}}$ when $\overline{I}_{\mathrm{B3}}>0$. |
 | Result agreement | $\frac{1}{T}\sum_t\mathbf{1}(R_{\mathrm{B3},t}=R_{\mathrm{B4},t})$ using unordered ID sets. |
 
-Build and preparation time fields are end minus start in seconds for IVF training and add, list ID copying, category preparation, bitmap assembly, or building block summaries. Shared builds are recorded on each case that uses them. Peak resident memory is the operating system's maximum RSS for the process, converted to bytes. The FAISS index size counts bytes in its serialized stream. Copied IDs use $8N$ bytes, the categorical code array uses $N$ bytes, the ID bitmap payload uses $\lceil N/8\rceil$ bytes, and block summaries use $8\sum_l\lceil |l|/B\rceil$ bytes. Python wrapper memory is estimated separately with shallow object sizes. [Timing and counters](../scripts/benchmark_cases.py) · [Aggregation](../scripts/summarize.py) · [Paired comparisons](../scripts/experiment_suite.py)
+Build and preparation time fields are end minus start in seconds for IVF training and add, list ID copying, category preparation, bitmap assembly, or building block summaries. Shared builds are recorded on each case that uses them. Peak resident memory is the operating system's maximum RSS for the process, converted to bytes. The FAISS index size counts bytes in its serialized stream. Copied IDs use $8N$ bytes, the categorical code array uses $N$ bytes, the ID bitmap payload uses $\lceil N/8\rceil$ bytes, and block summaries use $8\sum_l\lceil |l|/B\rceil$ bytes. Python wrapper memory is estimated separately with shallow object sizes. [Timing and counters](../benchmark_cases.py) · [Aggregation](../summarize.py) · [Paired comparisons](../experiment_suite.py)

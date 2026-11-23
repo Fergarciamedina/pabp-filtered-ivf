@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import faiss
 import numpy as np
 
-from .search import SearchResult, _scores, _topk
+from .ivf import SearchResult, _scores, _topk
 
 
 @dataclass(frozen=True)

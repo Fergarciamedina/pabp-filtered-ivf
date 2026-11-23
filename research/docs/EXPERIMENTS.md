@@ -30,6 +30,19 @@ All four methods use the same indexed vectors, queries, eligible IDs, distance m
 
 PABP preserves the FAISS list assignments and order. It builds a categorical presence bitset for each block and reuses it for predicates on the same indexed metadata column. When B3 and B4 visit the same lists, the conservative summary preserves the eligible candidate set. The returned top 10 can differ at ties or because FAISS and NumPy compute scores with different floating-point arithmetic. The runner records the proportion of identical B3/B4 ID sets and checks that returned IDs are unique, in bounds, and eligible. See [attribution and related work](ATTRIBUTION.md).
 
+## Shared inputs and method-specific parameters
+
+| Parameter | Where it applies | Why it varies or stays fixed |
+| --- | --- | --- |
+| Family and indexed count `N` | All four methods | Compare the same prefix within a case and study how work changes with index size. |
+| Query set, metric, eligible rows and `k=10` | All four methods | Measure every method against the same filtered target from B1. |
+| IVF lists and `nprobe` | B2, B3 and B4 | Share one IVF index and probe the same number of lists within a case. B1 searches the eligible rows exactly. |
+| Candidate budget | B2 | Limits the unfiltered candidates available before post-filtering. Sweeping it shows the cost of recovering more eligible results. |
+| Block size | B4 | Controls the number of block tests and how many IDs can be skipped together. |
+| Selectivity and metadata distribution | All four methods | Hold the eligible count fixed while testing how the spatial placement of eligible rows affects pruning. |
+
+The runner records shared and method-specific settings in each case manifest. A B2 budget change affects only B2's search. A PABP block-size change affects only B4's search. Intermediate work differs by design, so compare recall, completeness and latency under the same scenario and state exactly what each work counter counts. [Block inputs and outputs](BLOCKS.md)
+
 ## Scaling protocol
 
 | Variable | Full protocol |
@@ -44,7 +57,14 @@ PABP preserves the FAISS list assignments and order. It builds a categorical pre
 
 The reference scenario uses `nprobe=8`, `block_size=64`, and `candidate_budget=100`. The anchored sweep changes one parameter at a time. It includes the reference once per predicate, for 56 scenarios per family and indexed count. B2–B4 order rotates across queries and repetitions. FAISS and the common BLAS thread controls use one thread in the scaling runner.
 
-The seed is 42. For random metadata, each source-order ID receives a seeded random score. For correlated metadata, a seeded direction assigns each vector a projection score. For each `N`, eligible IDs are the lowest-ranked `round(N × selectivity)` IDs among the first `N` rows. A stable ordering resolves equal scores by source ID. Scores remain fixed as the prefix grows. Eligibility can change when the rank threshold changes. For each distribution, joint membership in the four masks becomes a single categorical value. The four methods receive equivalent eligibility conditions.
+## Why two metadata distributions
+
+Selectivity is the fraction of the indexed rows eligible for a filter. For example, a 1% filter makes 1,000 rows eligible at `N=100,000`. The seed is 42. Within each distribution, the experiments rank the rows and choose the first `round(N × selectivity)` rows.
+
+- **Random.** A row's score is generated from its position and the seed without using its embedding. This tests eligibility that can be scattered across IVF lists and blocks.
+- **Correlated.** A row's score is its projection onto a seeded direction in embedding space. The eligible rows come from one end of that projection, so their placement can align with IVF clusters. This tests whether grouping eligible rows leaves more blocks that can be skipped.
+
+Both distributions use the same eligible count at a given selectivity. Comparing them lets us observe the effect of where eligible rows fall. For each distribution, the joint membership in the four masks becomes one categorical value per row so the block summaries can be reused across filters. These are controlled workload labels. The public API uses the category field supplied by the caller. [Predicate formulas](FORMULAS.md#experimental-predicates)
 
 Use [scalability.json](../configs/scalability.json) for the full protocol or pass `--sizes` to change the indexed counts. The plan records the resolved settings, workload sizes, scenarios, and code hash.
 

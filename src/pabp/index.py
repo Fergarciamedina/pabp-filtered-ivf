@@ -5,7 +5,7 @@ from typing import Iterable
 import numpy as np
 
 from .categorical_blocks import build_categorical_blocks, search_categorical
-from .search import _scores, build_ivf, list_ids
+from .ivf import _scores, build_ivf, list_ids
 
 
 @dataclass
@@ -14,6 +14,7 @@ class QueryResult:
     scores: list[float]
     ids_examined: int
     blocks_skipped: int
+    external_ids: list[int | str] | None = None
 
 
 def vector_matrix(vectors, *, name: str, single_query: bool = False) -> np.ndarray:
@@ -35,8 +36,16 @@ class PABPIndex:
     """Index one categorical column. Keep the supplied vector array fixed after building."""
 
     def __init__(self, vectors, categories, *, nlist: int | None = None, block_size: int = 64,
-                 metric: str = "l2", seed: int = 42):
+                 metric: str = "l2", seed: int = 42, ids=None):
         self._base = vector_matrix(vectors, name="Base")
+        self._external_ids = None
+        if ids is not None:
+            ids = [value.item() if isinstance(value, np.generic) else value for value in ids]
+            if (len(ids) != len(self._base)
+                    or any(type(value) not in (int, str) or value == "" for value in ids)
+                    or len(set(ids)) != len(ids)):
+                raise ValueError("Provide one unique, nonempty text or integer ID per base vector")
+            self._external_ids = ids
         column = np.asarray(categories)
         if column.shape != (len(self._base),) or column.dtype.kind not in "iuU":
             raise ValueError("Provide one integer or text category per base vector")
@@ -55,6 +64,22 @@ class PABPIndex:
             nlist = min(128, max(1, len(self._base) // 40))
         self._ivf = build_ivf(self._base, nlist, metric, seed)
         self._blocks = build_categorical_blocks(list_ids(self._ivf), self._categories, block_size)
+
+    @classmethod
+    def from_records(cls, records, *, vector_field: str, category_field: str,
+                     id_field: str | None = None, **index_options):
+        """Build from database rows or records with fields chosen by the caller."""
+        vectors, categories = [], []
+        ids = [] if id_field else None
+        for number, record in enumerate(records):
+            try:
+                vectors.append(record[vector_field])
+                categories.append(record[category_field])
+                if ids is not None:
+                    ids.append(record[id_field])
+            except (KeyError, TypeError, IndexError) as exc:
+                raise ValueError(f"Record {number} is missing one of the selected fields") from exc
+        return cls(vectors, categories, ids=ids, **index_options)
 
     def search(self, queries, allowed_categories: Iterable[int | str], *, k: int = 10,
                nprobe: int | None = None) -> list[QueryResult]:
@@ -79,5 +104,6 @@ class PABPIndex:
             hits = search_categorical(self._ivf, self._base, query, self._categories,
                                       self._blocks, allowed, k, nprobe, self._metric)
             scores = _scores(self._base, np.asarray(hits.ids, dtype=np.intp), query, self._metric)
-            results.append(QueryResult(hits.ids, scores.tolist(), hits.ids_examined, hits.blocks_skipped))
+            external_ids = None if self._external_ids is None else [self._external_ids[i] for i in hits.ids]
+            results.append(QueryResult(hits.ids, scores.tolist(), hits.ids_examined, hits.blocks_skipped, external_ids))
         return results

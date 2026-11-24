@@ -1,0 +1,64 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 530" width="1040" height="530" role="img" aria-labelledby="diagram-title">
+  <title id="diagram-title">PABP index construction and filtered search</title>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto">
+      <path d="M0 0 L9 4 L0 8 z" fill="#45647D" />
+    </marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#ffffff" />
+  <g fill="none" stroke="#45647D" stroke-width="1.65">
+    <polyline points="211,143 267,143" marker-end="url(#arrow)" />
+    <polyline points="465,143 519,143" marker-end="url(#arrow)" />
+    <polyline points="726,143 785,143" marker-end="url(#arrow)" />
+    <polyline points="900,181 900,218 365,218 365,283" marker-end="url(#arrow)" />
+    <polyline points="900,181 900,218 628,218 628,263" marker-end="url(#arrow)" />
+    <polyline points="211,324 267,324" marker-end="url(#arrow)" />
+    <polyline points="465,324 510,324" marker-end="url(#arrow)" />
+    <polyline points="746,324 764,324 764,295 785,295" marker-end="url(#arrow)" />
+    <polyline points="628,385 628,390 785,390" marker-end="url(#arrow)" />
+    <polyline points="898,423 898,455" marker-end="url(#arrow)" />
+  </g>
+  <g font-family="Arial, sans-serif" fill="#102E48">
+    <text x="24" y="39" font-size="26" font-weight="700">PABP index construction and filtered search</text>
+    <text x="24" y="83" font-size="17" font-weight="700">Build once per indexed snapshot</text>
+    <text x="24" y="248" font-size="17" font-weight="700">Search for each query and category filter</text>
+    <rect x="24" y="105" width="187" height="76" rx="9" fill="#F4F6F9" stroke="#7C8EA0" stroke-width="1.5" />
+    <text x="117.5" y="138.5" font-size="15" font-weight="700" text-anchor="middle">Source records</text>
+    <text x="117.5" y="157.5" font-size="15" font-weight="400" text-anchor="middle">Embedding + category</text>
+    <rect x="267" y="105" width="198" height="76" rx="9" fill="#EAF4FD" stroke="#5089B3" stroke-width="1.5" />
+    <text x="366.0" y="138.5" font-size="15" font-weight="700" text-anchor="middle">Build IVF</text>
+    <text x="366.0" y="157.5" font-size="15" font-weight="400" text-anchor="middle">Assign row IDs to lists</text>
+    <rect x="519" y="105" width="207" height="76" rx="9" fill="#EAF4FD" stroke="#5089B3" stroke-width="1.5" />
+    <text x="622.5" y="138.5" font-size="15" font-weight="700" text-anchor="middle">Build summaries</text>
+    <text x="622.5" y="157.5" font-size="15" font-weight="400" text-anchor="middle">Group IDs into blocks</text>
+    <rect x="785" y="105" width="227" height="76" rx="9" fill="#EBF7EF" stroke="#5B9A76" stroke-width="1.5" />
+    <text x="898.5" y="138.5" font-size="15" font-weight="700" text-anchor="middle">Reusable index</text>
+    <text x="898.5" y="157.5" font-size="15" font-weight="400" text-anchor="middle">IVF + category bitsets</text>
+    <rect x="24" y="283" width="187" height="82" rx="9" fill="#F4F6F9" stroke="#7C8EA0" stroke-width="1.5" />
+    <text x="117.5" y="310.0" font-size="15" font-weight="700" text-anchor="middle">Query inputs</text>
+    <text x="117.5" y="329.0" font-size="15" font-weight="400" text-anchor="middle">Vector + allowed values</text>
+    <text x="117.5" y="348.0" font-size="15" font-weight="400" text-anchor="middle">k and nprobe</text>
+    <rect x="267" y="283" width="198" height="82" rx="9" fill="#EAF4FD" stroke="#5089B3" stroke-width="1.5" />
+    <text x="366.0" y="319.5" font-size="15" font-weight="700" text-anchor="middle">Select IVF lists</text>
+    <text x="366.0" y="338.5" font-size="15" font-weight="400" text-anchor="middle">Probe nearest centroids</text>
+    <polygon points="628.0,263 746,324.0 628.0,385 510,324.0" fill="#FFF4DF" stroke="#B78136" stroke-width="1.5" />
+    <text x="628.0" y="319.5" font-size="15" font-weight="700" text-anchor="middle">For each block</text>
+    <text x="628.0" y="338.5" font-size="15" font-weight="400" text-anchor="middle">Any allowed bit set?</text>
+    <rect x="785" y="268" width="227" height="57" rx="9" fill="#F4F6F9" stroke="#7C8EA0" stroke-width="1.5" />
+    <text x="898.5" y="292.0" font-size="15" font-weight="700" text-anchor="middle">Skip block</text>
+    <text x="898.5" y="311.0" font-size="15" font-weight="400" text-anchor="middle">No row IDs examined</text>
+    <rect x="785" y="356" width="227" height="67" rx="9" fill="#EAF4FD" stroke="#5089B3" stroke-width="1.5" />
+    <text x="898.5" y="385.0" font-size="15" font-weight="700" text-anchor="middle">Check and score</text>
+    <text x="898.5" y="404.0" font-size="15" font-weight="400" text-anchor="middle">Eligible rows only</text>
+    <rect x="785" y="455" width="227" height="57" rx="9" fill="#EBF7EF" stroke="#5B9A76" stroke-width="1.5" />
+    <text x="898.5" y="479.0" font-size="15" font-weight="700" text-anchor="middle">Ranked top k</text>
+    <text x="898.5" y="498.0" font-size="15" font-weight="400" text-anchor="middle">From surviving blocks</text>
+  </g>
+  <g font-family="Arial, sans-serif" fill="#102E48">
+    <rect x="749" y="270" width="22.4" height="17" fill="#ffffff" />
+    <text x="753" y="283" font-size="13" font-weight="700">No</text>
+    <rect x="673" y="367" width="29.6" height="17" fill="#ffffff" />
+    <text x="677" y="380" font-size="13" font-weight="700">Yes</text>
+  </g>
+</svg>

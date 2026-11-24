@@ -2,7 +2,9 @@
 
 ## Categorical block pruning
 
-![PABP build and query architecture](figures/pabp_architecture.svg)
+![PABP build and query architecture](../../docs/figures/pabp_blocks.svg)
+
+[Editable Draw.io source](../../docs/figures/pabp_blocks.drawio)
 
 PABP partitions each FAISS inverted list into consecutive blocks of up to `block_size` IDs. A block stores one `uint64` whose bit `c` indicates whether the block contains a vector in category `c`. The summaries support equality and unions of categories over one indexed metadata column with up to 64 values.
 
@@ -12,7 +14,9 @@ For each query, PABP probes the nearest `nprobe` IVF centroids. It intersects th
 
 ## Software components
 
-![Benchmark runner, categorical PABP, baselines and measurement outputs](figures/software_components.svg)
+![Benchmark inputs, four search methods and measurement outputs](figures/evaluation_blocks.svg)
+
+[Editable Draw.io source](figures/evaluation_blocks.drawio)
 
 | Component | Responsibility |
 | --- | --- |

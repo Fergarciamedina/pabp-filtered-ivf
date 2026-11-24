@@ -1,0 +1,11 @@
+query_source_id,pabp_rank,base_row_id,passage_source_id,article_title,article_url,in_exact_filtered_top_10
+20231101.simple_944668_0,1,118923,20231101.simple_80745_0,Aarberg District,https://simple.wikipedia.org/wiki/Aarberg%20District,true
+20231101.simple_944668_0,2,150712,20231101.simple_122063_0,"Nara, Khyber Pakhtunkhwa",https://simple.wikipedia.org/wiki/Nara%2C%20Khyber%20Pakhtunkhwa,true
+20231101.simple_944668_0,3,130730,20231101.simple_96930_9,Barahona Province,https://simple.wikipedia.org/wiki/Barahona%20Province,true
+20231101.simple_944668_0,4,774,20231101.simple_104_14,Brazil,https://simple.wikipedia.org/wiki/Brazil,true
+20231101.simple_944668_0,5,67028,20231101.simple_31835_3,World Bank Group,https://simple.wikipedia.org/wiki/World%20Bank%20Group,true
+20231101.simple_944668_0,6,152503,20231101.simple_124986_0,Barisal Division,https://simple.wikipedia.org/wiki/Barisal%20Division,true
+20231101.simple_944668_0,7,237036,20231101.simple_278117_0,Álava,https://simple.wikipedia.org/wiki/%C3%81lava,false
+20231101.simple_944668_0,8,38364,20231101.simple_12435_12,Tel Aviv,https://simple.wikipedia.org/wiki/Tel%20Aviv,false
+20231101.simple_944668_0,9,12417,20231101.simple_4467_1,Paris,https://simple.wikipedia.org/wiki/Paris,false
+20231101.simple_944668_0,10,152292,20231101.simple_124661_0,Geography of Afghanistan,https://simple.wikipedia.org/wiki/Geography%20of%20Afghanistan,false

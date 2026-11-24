@@ -15,4 +15,8 @@ This directory contains the experiment runner, configuration, data preparation, 
 | Run named datasets or your own arrays, audit, plot and resume | [Reproduction commands](docs/REPRODUCIBILITY.md) |
 | CPU execution in Colab | [Colab notebook](notebooks/filtered_search_colab.ipynb) |
 
+![Benchmark block diagram](docs/figures/evaluation_blocks.svg)
+
+[Editable benchmark diagram](docs/figures/evaluation_blocks.drawio) · [Dataset origins and splits](docs/DATA_STATUS.md)
+
 The runner executes B1–B4 with the same ground truth, queries, vector count, distance metric and eligible rows. B2 alone uses a candidate budget. PABP alone uses a block size. B2–B4 use the same IVF and `nprobe` within each scenario.

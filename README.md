@@ -47,4 +47,4 @@ python research/audit_results.py --suite results/suites/sift_validation
 python research/visualize_results.py --suite results/suites/sift_validation
 ```
 
-This example reproduces the SIFT validation. To evaluate your own matrices, supply `--base`, `--queries`, `--metric` and `--sizes`. The investigation compares each method on the same vectors, queries, filter, metric and requested result count. [Research guide](research/README.md) · [Measured results](research/docs/RESULTS.md)
+This example reproduces the SIFT validation. To evaluate your own matrices, supply `--base`, `--queries`, `--metric` and `--sizes`. The investigation compares each method on the same vectors, queries, filter, metric and requested result count. [Research guide](research/README.md) · [Engineering rationale](research/docs/DESIGN_RATIONALE.md) · [Measured results](research/docs/RESULTS.md)

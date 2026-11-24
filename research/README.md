@@ -5,6 +5,7 @@ This directory contains the experiment runner, configuration, data preparation, 
 | What you want to inspect | Where to start |
 | --- | --- |
 | Inputs, outputs and code for each search block | [Method contracts](docs/BLOCKS.md) |
+| Why the algorithm, hardware limits and parameter values were chosen | [Engineering and experimental rationale](docs/DESIGN_RATIONALE.md) |
 | Shared controls, selectivity and metadata generation | [Experimental protocol](docs/EXPERIMENTS.md) |
 | Where the query vectors came from and how many were used | [Query inputs and selection](docs/EXPERIMENTS.md#query-inputs-and-selection) |
 | Machine used and an actual query worked through the metrics | [Hardware and query output](docs/RESULTS.md#hardware-and-timing-environment) |

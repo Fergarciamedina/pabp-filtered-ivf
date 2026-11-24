@@ -2,6 +2,8 @@
 
 Under which combinations of filter selectivity, metadata distribution, indexed vector count, block size, and IVF search depth does PABP reduce enough search work to justify its construction, storage, and query overhead?
 
+[Engineering rationale and literature](DESIGN_RATIONALE.md)
+
 ## Workflow
 
 ```mermaid

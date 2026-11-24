@@ -1,0 +1,78 @@
+# Engineering and experimental rationale
+
+The study asks when categorical block summaries reduce enough work to justify their construction, storage and query costs. The relevant comparison is PABP against native FAISS bitmap filtering under the same IVF routing and eligibility. We report retrieval quality, actual timing and work separately because they answer different questions. [Experimental protocol](EXPERIMENTS.md) · [Measured results](RESULTS.md)
+
+## Index and filtering design
+
+| Decision | Engineering basis and implication |
+| --- | --- |
+| Use CPU FAISS `IndexIVFFlat` for B2–B4 | Centroids route queries to a subset of inverted lists. Full vectors allow the two in-scan methods to use the same candidate set and distance metric without introducing product quantization error. Fixing the index within a scenario isolates the change from per-ID filtering to block summaries. [FAISS paper](https://arxiv.org/abs/2401.08281) · [FAISS index types](https://github.com/facebookresearch/faiss/wiki/Faiss-indexes) |
+| Include B1, B2 and B3 | B1 computes the exact filtered target. B2 tests the candidate starvation risk of filtering after ANN retrieval. B3 is the closest control because its bitmap tests eligibility during the IVF scan and can avoid scoring ineligible IDs. This separates the effect of early eligibility testing from the added effect of skipping blocks. [Li et al.](https://arxiv.org/abs/2508.16263) · [FAISS selectors](https://github.com/facebookresearch/faiss/wiki/Setting-search-parameters-for-one-query) |
+| Keep consecutive IDs in fixed blocks | This preserves FAISS assignments and list order. It avoids a second clustering or reordering stage that would itself change how eligibility is distributed. The last block of each list may contain fewer than `block_size` IDs. [PABP implementation](../../src/pabp/categorical_blocks.py) |
+| Store a 64-bit category presence mask | A bit represents whether a category occurs in the block. An AND with the allowed-category mask can prove that no row in the block matches. Per-row tests on surviving blocks preserve eligibility. Summaries are reusable across predicates over the same indexed categorical column. One word gives a fixed eight-byte payload per block and a 64-category limit. SEISMIC is related work on block summaries for sparse retrieval. PABP's summary encodes eligibility in dense IVF. [SEISMIC](https://arxiv.org/abs/2404.18812) · [Correctness and memory formulas](FORMULAS.md#block-summaries) |
+| Use Python and NumPy for the prototype | NumPy tests the summaries for one list together and scores eligible vectors in dimension-dependent chunks to bound intermediate distance buffers. Native FAISS and the Python prototype have different fixed costs, branching and memory access patterns. The comparison measures the actual implementations. It can quantify ID checks avoided and observed latency. Attributing the timing gap to an individual mechanism requires instrumentation. [PABP search implementation](../../src/pabp/categorical_blocks.py) |
+| Build over a fixed snapshot | Row positions, category codes and list assignments must agree. A category change can invalidate a block summary, so the public interface rebuilds from the new snapshot. Row-aligned projections let the same build and query interface accept records from different storage engines. File and database access sits outside timed search. [Input contract](../../docs/USAGE.md) · [Timing boundaries](EXPERIMENTS.md#ground-truth-and-timing) |
+
+For a query that probes $M$ IDs in $H$ blocks, let $S$ be the number of IDs in skipped blocks. B3 checks eligibility over approximately $M$ IDs. PABP checks $H$ summaries and examines $M-S$ row IDs. Both score eligible vectors from the same probed lists. An illustrative break-even model is $c_3M > c_bH+c_4(M-S)+\Delta$, where $c_3$ is the cost of a native bitmap membership check, $c_b$ is the cost of testing a summary, $c_4$ is the surviving-row eligibility cost, and $\Delta$ groups remaining differences in scan, scoring and ranking costs. The coefficients are hardware- and implementation-dependent and remain unmeasured. The model explains why a high skip rate alone is insufficient to predict a speedup. [Work counters and limitations](FORMULAS.md#measurement-formulas)
+
+## Dataset scale and hardware budget
+
+The five families cover local and global image descriptors, learned image embeddings, word embeddings and passage embeddings. Using the same relative sizes within each family tests scalability while keeping source order, representation and the held-out query prefix fixed. Across families, dimensionality, metric and data distribution can vary together. The study evaluates robustness across workloads, with within-family results providing the controlled size comparison. [Dataset provenance and partitions](DATA_STATUS.md)
+
+The Apple M4 MacBook Air has 16 GB unified memory. The local validation used **100k and 250k** vectors per family to exercise every experimental axis while bounding array, index and working memory. The two sizes also give an initial 2.5-fold scaling comparison using the same queries. The full schedule adds **500k and up to 1M** to bracket the higher-cost regime with a doubling sequence. The 1M ceiling gives a common upper target supported by four sources. Cohere stops at **600k** because that is the size of its six designated base shards. The separate query shard stays reserved. These sizes are protocol choices based on available source prefixes and estimated resource use, and the full schedule is subject to the runtime's available memory. [Validation config](../configs/scalability_validation.json) · [Full config](../configs/scalability.json) · [Cohere source layout](DATA_STATUS.md)
+
+For $N$ vectors of dimension $d$, a float32 matrix has a $4Nd$-byte payload. FAISS documents the `IndexIVFFlat` vector-and-ID payload as $N(4d+8)$ bytes, with additional index metadata. The runner uses the following planning estimate.
+
+$$
+R_{\rm plan}(N,d) = 8Nd + 128N + 768\cdot 2^{20}\ \text{bytes}.
+$$
+
+The first term allows for the staged vectors and IVF's native vector storage. The other terms are engineering allowances for structures and temporary work, including IDs, categories and scoring buffers. Treat the result as a planning heuristic. The benchmark records timing, work counters and observed process peak RSS separately. [FAISS index storage](https://github.com/facebookresearch/faiss/wiki/Faiss-indexes) · [RAM preflight](../runtime_resources.py)
+
+| Family | Dimensions | Estimated RAM at 100k | At 250k | At 500k | At largest planned size |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SIFT | 128 | 0.92 GB | 1.09 GB | 1.38 GB | 1.96 GB at 1M |
+| GIST | 960 | 1.59 GB | 2.76 GB | 4.71 GB | 8.61 GB at 1M |
+| Deep | 96 | 0.89 GB | 1.03 GB | 1.25 GB | 1.70 GB at 1M |
+| GloVe | 100 | 0.90 GB | 1.04 GB | 1.27 GB | 1.73 GB at 1M |
+| Cohere Wikipedia | 1,024 | 1.64 GB | 2.89 GB | 4.97 GB | 5.80 GB at 600k |
+
+For example, one million GIST vectors alone occupy **3.84 GB** as float32. The highest recorded process peak RSS in the local campaign was **2.89 GB**. The cumulative process peak includes FAISS, preparation and earlier cases alongside B4. The table uses decimal GB. [Local reference measurements](../results/scalability_validation/reference_comparison.csv) · [Memory measurement definitions](FORMULAS.md#measurement-formulas)
+
+The runner stages one family at a time and takes memory-mapped prefix views of one float32 array. This reduces stored copies and avoids materializing a separate matrix for each size. Scans still bring pages into RAM, and FAISS stores its own vector data. The runner checks current RAM and disk before staging, uses a 10% margin on staged vector bytes plus explicit disk reserves for the named datasets, and can record resource-excluded sizes. Google Drive holds sources and checkpoints in Colab, while search uses the VM's staged arrays. This keeps Drive I/O outside the timing window and lets a later session resume the same campaign. [Resource and staging implementation](../run_scalability.py) · [Reproduction and resume](REPRODUCIBILITY.md)
+
+## Experimental parameter choices
+
+| Control | Rationale and limit of the comparison |
+| --- | --- |
+| `nlist=128` with 10,000 training vectors | Holding the list count fixed lets $N$ increase the mean list length from about 781 rows at 100k to 1,953 at 250k. The 10,000 sampled base rows give about 78 training vectors per centroid on average before assignment. These are fixed design points. A separately tuned index could produce different results. [IVF construction](../../src/pabp/ivf.py) |
+| `nprobe=4,8,16` | Doubling probe depth explores low, intermediate and high list coverage within the configured IVF. These values probe 3.125%, 6.25% and 12.5% of the centroids, respectively. The share of IDs scanned depends on list lengths. [FAISS IVF trade-offs](https://github.com/facebookresearch/faiss/wiki/Faiss-indexes) |
+| Block sizes 32, 64 and 128 | Doubling the block length exposes the trade-off between finer pruning and fewer summaries. At a fixed list length, larger blocks reduce summary storage and increase the chance that a block contains a match. The 64 refers to IDs per block in the reference case, independently of the 64 bits used for category presence. [Block formulas](FORMULAS.md#block-summaries) |
+| Selectivities 50%, 10%, 1% and 0.1% | These cover a dense predicate and three increasingly restrictive regimes. Fixing the number of eligible IDs at a given fraction lets the two metadata distributions vary placement independently of count. Li et al. provide prior context for testing different selectivities. [Filtered ANN study](https://arxiv.org/abs/2508.16263) · [Published corrigendum](https://doi.org/10.1145/3803528) |
+| Random and vector-correlated labels | Seeded random ranks provide a reference with metadata assignment independent of embeddings. Projection ranks put eligible rows in one region along a chosen direction to test alignment with IVF, while retaining the same eligible count. The experiment varies the relation of base-vector geometry to eligibility. It uses one seed and one projection per family which limits generalization to application predicates. [Predicate construction](../scalability_inputs.py) |
+| `k=10` and B2 budgets of 100, 1,000 and 10,000 | The fixed requested result size gives all methods the same filtered retrieval target. For a random predicate of selectivity $s$, a returned unfiltered pool of size $C$ has $Cs$ expected eligible rows when the pool is independent of the labels. At $s=0.1\%$, the budgets yield expected eligible counts of 0.1, 1 and 10. A mean of 10 gives no per-query guarantee. Probed lists can cap the candidate pool, and placement can change local selectivity. |
+| Anchor at `nprobe=8`, block size 64, B2 budget 100 | One shared reference and two alternatives per axis yield seven cases per predicate. This isolates each factor around the reference and keeps the workload manageable. The sweep supports local effects around the anchor. Estimating interactions would require combinations of changes across axes. [Scenario generation](../experiment_suite.py) |
+| Preserve vectors' source metrics | SIFT and GIST rank by squared L2, which has the same ordering as L2. Deep, GloVe and Cohere use normalized inner product, equivalent to cosine for unit vectors. Each family uses one metric across all methods and sizes. [Source inventory](DATA_STATUS.md) · [Distance equations](FORMULAS.md#filtered-vector-search) |
+
+### A reference prediction for pruning
+
+Under random assignment with exactly $m$ eligible rows among $N$, a block of length $b$ has zero eligible rows with probability
+
+$$
+P(\text{skip})=\frac{\binom{N-m}{b}}{\binom{N}{b}}\approx(1-s)^b,\qquad s=m/N.
+$$
+
+The approximation treats draws as independent and is useful when $b$ is small relative to $N$. At 1% selectivity the approximation gives **72.5%, 52.6% and 27.6%** for full blocks of 32, 64 and 128 rows. It gives **93.8%** for a 64-row block at 0.1%. The local reference median at 1% was **53.3%** for random metadata and **73.4%** for projection-based metadata. Short final blocks, list selection, query repetition and clustering affect the comparison with the random reference. In the same 1% conditions, the median B3/B4 latency ratios were 0.177 and 0.355, respectively. Those ratios show that skipping more blocks can coexist with slower search in this prototype. [Measured pruning by selectivity](RESULTS.md#how-selectivity-and-placement-affected-pruning)
+
+## Measurement and reproducibility
+
+| Decision | Reason |
+| --- | --- |
+| Held-out queries with nested indexed prefixes | Excluding the query partition from the index and IVF training avoids trivial self-matches by indexed row. Holding the query prefix fixed across sizes and methods removes changing query difficulty as a source of within-family variation. [Partition policy](DATA_STATUS.md#indexed-base-queries-and-validation) |
+| Four queries × two repetitions locally, 100 × three planned | The local run checks the entire parameter matrix with limited timed work. Repeating each query helps expose timing variation, while using more distinct queries helps cover larger variability in vector location and difficulty. Eight calls per method and case support exploratory summaries. They provide limited evidence for tail latency or generalization across queries. [Query counts and warm-up](EXPERIMENTS.md#query-inputs-and-selection) · [Hoefler and Belli on scientific benchmarking](https://doi.org/10.1145/2807591.2807644) |
+| CPU, one thread and sequence rotation | Restricting FAISS and numeric thread settings reduces differences due to thread scheduling. Warm-up runs precede recorded calls. B2–B4 rotate execution order to reduce systematic order effects. B1 timings are collected separately and reused when the eligible set and queries match. These settings characterize a single-node search implementation on the recorded host. [Timing code](../benchmark_cases.py) · [Hardware record](RESULTS.md#hardware-and-timing-environment) |
+| Time search separately from setup | Query latency includes the predicate checks made during search. Index training, bitmap creation, category encoding and summary construction are recorded separately so a reusable structure's cost can be interpreted alongside query latency and memory. The search run omits acquisition, staging and output I/O from the timer. [Measurement definitions](FORMULAS.md#measurement-formulas) |
+| Check correctness before interpreting speed | Exact filtered B1 gives a common target. Recall measures recovered ground-truth IDs. Completeness measures how many eligible IDs were returned. B3/B4 equivalence checks exercise the conservative summary design. The runner records IDs, parameters and timing samples so these quantities can be audited. [Audit and raw-query example](RESULTS.md#from-one-query-to-the-metrics) |
+| Save raw calls, manifests and separate summaries | Per-query rows retain counter and ID evidence. Checksums, seeds, code revisions and host details identify the conditions needed for reproduction. Summaries and SVGs can be regenerated from completed measurements. [Output schema](REPRODUCIBILITY.md#outputs-and-recovery) |
+
+The full campaign remains pending. The design evaluates static categorical filtered IVF and measures one prototype against a native implementation. It supports conclusions about work avoided on the tested workloads and empirical timing on the recorded hosts. Cost attribution, independent seed sensitivity, multithreaded behavior and production database integration would require additional experiments.

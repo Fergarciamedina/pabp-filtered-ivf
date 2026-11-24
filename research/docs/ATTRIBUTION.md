@@ -20,6 +20,8 @@ The project acknowledges the FAISS developers, the ANN-Benchmarks maintainers, t
 
 The project's synthetic eligibility masks, random and vector-correlated assignment rules, benchmark wrapper, and CSV summaries are implemented in this repository. Their definitions are documented in [EXPERIMENTS.md](EXPERIMENTS.md). The implementation uses FAISS and NumPy operations.
 
+The [engineering rationale](DESIGN_RATIONALE.md) connects these sources to the project decisions. The selectivity sweep uses Li et al. for problem context. The authors published a [corrigendum](https://doi.org/10.1145/3803528). The timing protocol follows the practice of documenting the execution environment, sampling and aggregation. [Hoefler and Belli](https://doi.org/10.1145/2807591.2807644)
+
 ## Dataset provenance
 
 | Project ID | Data creator and distribution | Provenance note |

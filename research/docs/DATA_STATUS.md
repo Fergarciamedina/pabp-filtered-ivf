@@ -54,7 +54,7 @@ Subsets also bound the memory needed for input arrays, IVF storage and training,
 | SIFT, GIST, Deep, GloVe | 100k, 250k | 100k, 250k, 500k, 1M |
 | Cohere Wikipedia | 100k, 250k | 100k, 250k, 500k, 600k |
 
-[Measurement status](RESULTS.md)
+[Hardware budget by family and size](DESIGN_RATIONALE.md#dataset-scale-and-hardware-budget) · [Measurement status](RESULTS.md)
 
 ## Source layout
 

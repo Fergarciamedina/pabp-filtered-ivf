@@ -77,6 +77,43 @@ Each cell is **filtered Recall@10 / median latency in milliseconds**. This slice
 
 In this slice, B3 and B4 have identical recall and B3 has lower median latency in every family. The reference CSV includes the other selectivities, both metadata distributions, completeness, p95, QPS, IDs examined, block skipping and construction and storage measurements. [Reference CSV](../results/scalability_validation/reference_comparison.csv)
 
+## What the measured sweep answers
+
+All five families were evaluated at both indexed counts, with four selectivities, two metadata distributions and three baselines. The validation records Recall@10, completeness, p50 and p95 latency, sequential QPS, work counters and construction overhead. The Cohere source used here has 1,024 dimensions. The proposal listed 768 for the same family. [Measured scenarios](../results/scalability_validation/measured_scenarios.csv) · [Source details](DATA_STATUS.md)
+
+### When pruning reduced work and latency
+
+B3 and PABP returned identical ID sets in all 4,480 paired calls. Given the same IVF lists and filter, the block summaries omit blocks with no eligible row, which preserves the eligible candidates. The reduction is in row eligibility checks. The bitmap baseline already filters IDs inside the scan.
+
+PABP had lower p50 latency in **15 of 560 measured scenarios**. All were correlated workloads at 250k vectors in SIFT or GIST. Thirteen were at 0.1% selectivity and two at 1%. Twelve of the 15 had the reference B2 budget of 100. The other three repeat a B3/B4 configuration while varying the B2 budget. Recall in the faster cases ranged from 0 to 0.15 for both methods. For example, in the 250k GIST case at 0.1% selectivity, with 16 probed lists and blocks of 64, PABP took **0.0420 ms** at p50 and B3 took **0.0616 ms**. Both had Recall@10 of **0.025**. This shows a timing advantage in a narrow regime with little retrieval coverage. [Comparison definitions](FORMULAS.md#measurement-formulas)
+
+### Block size changes work and overhead
+
+The table fixes 1% selectivity, `nprobe=8` and B2 budget 100. Each cell summarizes ten cases over five families and two sizes. Ratios are medians of the case-level ratios of B3 p50 to PABP p50. A ratio above one favors PABP.
+
+| IDs per block | Blocks skipped, random | Blocks skipped, correlated | Median summary payload | B3/PABP latency ratio, random | B3/PABP latency ratio, correlated |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 32 | 72.6% | 83.1% | 44,272 bytes | 0.172 | 0.339 |
+| 64 | 53.3% | 73.4% | 22,392 bytes | 0.177 | 0.355 |
+| 128 | 30.3% | 61.0% | 11,452 bytes | 0.198 | 0.352 |
+
+Smaller blocks skipped a larger share of blocks in both workloads and required more summary words. At this selectivity, none of the three aggregate comparisons favored PABP on latency. A skipped block avoids checking its IDs, while PABP still tests the summaries and processes surviving blocks. Timing also includes scoring and ranking. The comparison measures Python/NumPy PABP and native FAISS as implemented. It leaves the separate costs of dispatch, memory access, scoring and ranking unmeasured. [Engineering cost model](DESIGN_RATIONALE.md#index-and-filtering-design)
+
+For one measured cost example, the 250k SIFT case with correlated metadata, 1% selectivity and 64-row blocks used **31,768 bytes** of presence summaries, **250,000 bytes** of category codes and **2,000,000 bytes** of copied list IDs shared by the PABP block structures. The build took **0.53 ms** for the summaries and **3.10 ms** for preparing the benchmark categories. These fields exclude Python wrapper estimates and describe different allocations and setup stages. The process peak RSS includes the rest of the workload. [Storage and build definitions](FORMULAS.md#measurement-formulas)
+
+### IVF depth and post-filter budget
+
+The rows are medians across the five families and two sizes at 1% selectivity with random metadata. The IVF depth comparison holds the block size at 64 and B2 budget at 100. The budget comparison holds `nprobe=8` and the block size at 64.
+
+| Controlled change | Recall@10 | Completeness | p50 latency | Sequential QPS |
+| --- | --- | --- | --- | --- |
+| B3 and PABP, `nprobe` 4 → 16 | 0.588 → 0.938 for both | 1.000 at both depths for both | B3 0.0167 → 0.0435 ms. PABP 0.0819 → 0.3027 ms. | B3 55,778 → 20,208. PABP 11,590 → 3,110. |
+| B2, budget 100 → 1,000 → 10,000 | 0.088 → 0.750 → 0.775 | 0.088 → 0.925 → 1.000 | 0.155 → 0.366 → 1.594 ms | 6,381 → 2,704 → 629 |
+
+Probing more lists exposed more eligible candidates, increasing recall along with scan cost. Giving B2 a larger unfiltered pool improved the chance of returning enough eligible neighbors and increased search time. In the reference scenario at the same selectivity and distribution, B1 had perfect recall by definition. Its median of case p50 values was **0.200 ms**, versus **0.025 ms** for B3 and **0.146 ms** for PABP, with median recall **0.775** for both approximate methods.
+
+The experiment answers where pruning reduced work on these workloads. It identifies a small set of measured latency wins with low recall. The four distinct queries per family, one seed, two indexed sizes and shared single-host execution limit any claim about a generally faster operating region or precise tail latency. [Measurement protocol](EXPERIMENTS.md#ground-truth-and-timing)
+
 ## Figures
 
 | Comparison | Panel layout | SVG |

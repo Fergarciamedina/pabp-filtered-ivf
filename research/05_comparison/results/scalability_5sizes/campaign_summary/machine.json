@@ -1,0 +1,24 @@
+{
+  "capture_basis": "Hardware profile queried after the campaign; runtime software and CPU architecture were also read from per-case manifests.",
+  "hardware": {
+    "model": "MacBook Air",
+    "identifier": "Mac16,12",
+    "chip": "Apple M4",
+    "cpu_cores": 10,
+    "performance_cores": 4,
+    "efficiency_cores": 6,
+    "unified_memory_gb": 16,
+    "operating_system": "macOS 27.2.1"
+  },
+  "benchmark_runtime": {
+    "python": "3.11.17",
+    "faiss": "1.8.0",
+    "numpy": "1.26.4",
+    "faiss_threads": 1,
+    "numeric_library_threads": 1,
+    "logical_cpu_count": 10,
+    "available_memory_at_plan_time_bytes": 4685676544,
+    "free_disk_at_plan_time_bytes": 31252480000,
+    "maximum_process_rss_reported_bytes": 3031040000
+  }
+}

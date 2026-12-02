@@ -1,0 +1,431 @@
+{
+  "schema_version": 5,
+  "pabp_variant": "categorical",
+  "design": "nested_source_prefixes",
+  "code_sha256": "58389261a35418d5e5d314e8f430e4be635ee03d03a56acdcb42bca6d448410f",
+  "settings": {
+    "selectivities": [
+      0.5,
+      0.1,
+      0.01,
+      0.001
+    ],
+    "distributions": [
+      "random",
+      "correlated"
+    ],
+    "nlist": 128,
+    "nprobes": [
+      8
+    ],
+    "block_sizes": [
+      64
+    ],
+    "candidate_budgets": [
+      100
+    ],
+    "anchor": {
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    "queries": 100,
+    "repetitions": 3,
+    "warmup": 5,
+    "seed": 42
+  },
+  "scenarios": [
+    {
+      "distribution": "random",
+      "selectivity": 0.5,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.1,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.01,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.001,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.5,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.1,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.01,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.001,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 100
+    }
+  ],
+  "requested_sizes": [
+    50000,
+    100000,
+    150000,
+    200000,
+    250000
+  ],
+  "family_caps": {
+    "cohere_wikipedia": 600000
+  },
+  "datasets": [
+    "sift_128",
+    "gist_960",
+    "deep_96",
+    "glove_100",
+    "cohere_wikipedia"
+  ],
+  "requested_workloads": [
+    {
+      "dataset": "sift_128",
+      "base_count": 50000,
+      "metric": "l2",
+      "cases": 8
+    },
+    {
+      "dataset": "sift_128",
+      "base_count": 100000,
+      "metric": "l2",
+      "cases": 8
+    },
+    {
+      "dataset": "sift_128",
+      "base_count": 150000,
+      "metric": "l2",
+      "cases": 8
+    },
+    {
+      "dataset": "sift_128",
+      "base_count": 200000,
+      "metric": "l2",
+      "cases": 8
+    },
+    {
+      "dataset": "sift_128",
+      "base_count": 250000,
+      "metric": "l2",
+      "cases": 8
+    },
+    {
+      "dataset": "gist_960",
+      "base_count": 50000,
+      "metric": "l2",
+      "cases": 8
+    },
+    {
+      "dataset": "gist_960",
+      "base_count": 100000,
+      "metric": "l2",
+      "cases": 8
+    },
+    {
+      "dataset": "gist_960",
+      "base_count": 150000,
+      "metric": "l2",
+      "cases": 8
+    },
+    {
+      "dataset": "gist_960",
+      "base_count": 200000,
+      "metric": "l2",
+      "cases": 8
+    },
+    {
+      "dataset": "gist_960",
+      "base_count": 250000,
+      "metric": "l2",
+      "cases": 8
+    },
+    {
+      "dataset": "deep_96",
+      "base_count": 50000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "deep_96",
+      "base_count": 100000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "deep_96",
+      "base_count": 150000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "deep_96",
+      "base_count": 200000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "deep_96",
+      "base_count": 250000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "glove_100",
+      "base_count": 50000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "glove_100",
+      "base_count": 100000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "glove_100",
+      "base_count": 150000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "glove_100",
+      "base_count": 200000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "glove_100",
+      "base_count": 250000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "cohere_wikipedia",
+      "base_count": 50000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "cohere_wikipedia",
+      "base_count": 100000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "cohere_wikipedia",
+      "base_count": 150000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "cohere_wikipedia",
+      "base_count": 200000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "cohere_wikipedia",
+      "base_count": 250000,
+      "metric": "ip",
+      "cases": 8
+    }
+  ],
+  "requested_case_count": 200,
+  "workloads": [
+    {
+      "dataset": "sift_128",
+      "base_count": 50000,
+      "metric": "l2",
+      "cases": 8
+    },
+    {
+      "dataset": "sift_128",
+      "base_count": 100000,
+      "metric": "l2",
+      "cases": 8
+    },
+    {
+      "dataset": "sift_128",
+      "base_count": 150000,
+      "metric": "l2",
+      "cases": 8
+    },
+    {
+      "dataset": "sift_128",
+      "base_count": 200000,
+      "metric": "l2",
+      "cases": 8
+    },
+    {
+      "dataset": "sift_128",
+      "base_count": 250000,
+      "metric": "l2",
+      "cases": 8
+    },
+    {
+      "dataset": "gist_960",
+      "base_count": 50000,
+      "metric": "l2",
+      "cases": 8
+    },
+    {
+      "dataset": "gist_960",
+      "base_count": 100000,
+      "metric": "l2",
+      "cases": 8
+    },
+    {
+      "dataset": "gist_960",
+      "base_count": 150000,
+      "metric": "l2",
+      "cases": 8
+    },
+    {
+      "dataset": "gist_960",
+      "base_count": 200000,
+      "metric": "l2",
+      "cases": 8
+    },
+    {
+      "dataset": "gist_960",
+      "base_count": 250000,
+      "metric": "l2",
+      "cases": 8
+    },
+    {
+      "dataset": "deep_96",
+      "base_count": 50000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "deep_96",
+      "base_count": 100000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "deep_96",
+      "base_count": 150000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "deep_96",
+      "base_count": 200000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "deep_96",
+      "base_count": 250000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "glove_100",
+      "base_count": 50000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "glove_100",
+      "base_count": 100000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "glove_100",
+      "base_count": 150000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "glove_100",
+      "base_count": 200000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "glove_100",
+      "base_count": 250000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "cohere_wikipedia",
+      "base_count": 50000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "cohere_wikipedia",
+      "base_count": 100000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "cohere_wikipedia",
+      "base_count": 150000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "cohere_wikipedia",
+      "base_count": 200000,
+      "metric": "ip",
+      "cases": 8
+    },
+    {
+      "dataset": "cohere_wikipedia",
+      "base_count": 250000,
+      "metric": "ip",
+      "cases": 8
+    }
+  ],
+  "skipped_resources": [],
+  "case_count": 200,
+  "resource_snapshot": {
+    "available_ram_bytes": 4685676544,
+    "local_free_bytes": 31252480000
+  }
+}

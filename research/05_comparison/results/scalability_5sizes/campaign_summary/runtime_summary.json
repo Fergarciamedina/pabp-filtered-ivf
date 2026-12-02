@@ -1,0 +1,70 @@
+{
+  "case_count": 200,
+  "unique_knn_reference_queries": 5000,
+  "unique_knn_reference_total_seconds": 156.23026603900027,
+  "method_query_timings": {
+    "exact_prefilter": {
+      "calls": 60000,
+      "total_seconds": 388.07258571299883,
+      "mean_latency_ms": 6.46787642854998
+    },
+    "faiss_bitmap": {
+      "calls": 60000,
+      "total_seconds": 10.84999957199995,
+      "mean_latency_ms": 0.18083332619999917
+    },
+    "ivf_postfilter": {
+      "calls": 60000,
+      "total_seconds": 29.97290471899973,
+      "mean_latency_ms": 0.49954841198332883
+    },
+    "pabp": {
+      "calls": 60000,
+      "total_seconds": 49.391519234000064,
+      "mean_latency_ms": 0.8231919872333344
+    }
+  },
+  "deduplicated_setup_timings": {
+    "ivf_build": {
+      "instances": 50,
+      "total_seconds": 6.11883515981026
+    },
+    "ivf_list_copy": {
+      "instances": 50,
+      "total_seconds": 0.012233834248036146
+    },
+    "pabp_build": {
+      "instances": 50,
+      "total_seconds": 0.02917466772487387
+    },
+    "bitmap_build": {
+      "instances": 200,
+      "total_seconds": 0.0026544571155682206
+    },
+    "category_metadata": {
+      "instances": 50,
+      "total_seconds": 0.1417722970363684
+    }
+  },
+  "sum_of_recorded_phase_times_seconds": 640.8219456929339,
+  "runner_phase_seconds": {},
+  "environment_from_case_manifest": {
+    "python": "3.11.17",
+    "faiss": "1.8.0",
+    "numpy": "1.26.4",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "cpu": "arm",
+    "runtime_session": "e435a81b3d564dc5aeef79aecb24ba52",
+    "logical_cpus": 10,
+    "host_ram_bytes": null,
+    "faiss_threads": 1,
+    "thread_environment": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "BLIS_NUM_THREADS": "1"
+    }
+  },
+  "phase_timing_limit": "Dataset conversion, source hashing, synthetic metadata-score generation, float64 spot checks, warmups, search-loop overhead and CSV/export time were not separately timed in this campaign. The exhaustive KNN full-base score scan was timed separately."
+}

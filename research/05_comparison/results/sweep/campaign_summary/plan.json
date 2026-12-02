@@ -1,0 +1,638 @@
+{
+  "schema_version": 5,
+  "pabp_variant": "categorical",
+  "design": "nested_source_prefixes",
+  "code_sha256": "68cb725d14464171bd5a2d5917aa384d07a5e24c238a133e9847633fc52f852a",
+  "settings": {
+    "selectivities": [
+      0.5,
+      0.1,
+      0.01,
+      0.001
+    ],
+    "distributions": [
+      "random",
+      "correlated"
+    ],
+    "nlist": 128,
+    "nprobes": [
+      4,
+      8,
+      16
+    ],
+    "block_sizes": [
+      32,
+      64,
+      128
+    ],
+    "candidate_budgets": [
+      100,
+      1000,
+      10000
+    ],
+    "anchor": {
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    "queries": 4,
+    "repetitions": 2,
+    "warmup": 1,
+    "seed": 42
+  },
+  "scenarios": [
+    {
+      "distribution": "random",
+      "selectivity": 0.5,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.5,
+      "nlist": 128,
+      "nprobe": 4,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.5,
+      "nlist": 128,
+      "nprobe": 16,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.5,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 32,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.5,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 128,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.5,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 1000
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.5,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 10000
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.1,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.1,
+      "nlist": 128,
+      "nprobe": 4,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.1,
+      "nlist": 128,
+      "nprobe": 16,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.1,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 32,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.1,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 128,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.1,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 1000
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.1,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 10000
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.01,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.01,
+      "nlist": 128,
+      "nprobe": 4,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.01,
+      "nlist": 128,
+      "nprobe": 16,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.01,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 32,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.01,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 128,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.01,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 1000
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.01,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 10000
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.001,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.001,
+      "nlist": 128,
+      "nprobe": 4,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.001,
+      "nlist": 128,
+      "nprobe": 16,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.001,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 32,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.001,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 128,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.001,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 1000
+    },
+    {
+      "distribution": "random",
+      "selectivity": 0.001,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 10000
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.5,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.5,
+      "nlist": 128,
+      "nprobe": 4,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.5,
+      "nlist": 128,
+      "nprobe": 16,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.5,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 32,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.5,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 128,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.5,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 1000
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.5,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 10000
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.1,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.1,
+      "nlist": 128,
+      "nprobe": 4,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.1,
+      "nlist": 128,
+      "nprobe": 16,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.1,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 32,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.1,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 128,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.1,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 1000
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.1,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 10000
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.01,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.01,
+      "nlist": 128,
+      "nprobe": 4,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.01,
+      "nlist": 128,
+      "nprobe": 16,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.01,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 32,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.01,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 128,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.01,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 1000
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.01,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 10000
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.001,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.001,
+      "nlist": 128,
+      "nprobe": 4,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.001,
+      "nlist": 128,
+      "nprobe": 16,
+      "block_size": 64,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.001,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 32,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.001,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 128,
+      "candidate_budget": 100
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.001,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 1000
+    },
+    {
+      "distribution": "correlated",
+      "selectivity": 0.001,
+      "nlist": 128,
+      "nprobe": 8,
+      "block_size": 64,
+      "candidate_budget": 10000
+    }
+  ],
+  "requested_sizes": [
+    100000,
+    250000
+  ],
+  "family_caps": {
+    "cohere_wikipedia": 600000
+  },
+  "datasets": [
+    "sift_128",
+    "gist_960",
+    "deep_96",
+    "glove_100",
+    "cohere_wikipedia"
+  ],
+  "requested_workloads": [
+    {
+      "dataset": "sift_128",
+      "base_count": 100000,
+      "metric": "l2",
+      "cases": 56
+    },
+    {
+      "dataset": "sift_128",
+      "base_count": 250000,
+      "metric": "l2",
+      "cases": 56
+    },
+    {
+      "dataset": "gist_960",
+      "base_count": 100000,
+      "metric": "l2",
+      "cases": 56
+    },
+    {
+      "dataset": "gist_960",
+      "base_count": 250000,
+      "metric": "l2",
+      "cases": 56
+    },
+    {
+      "dataset": "deep_96",
+      "base_count": 100000,
+      "metric": "ip",
+      "cases": 56
+    },
+    {
+      "dataset": "deep_96",
+      "base_count": 250000,
+      "metric": "ip",
+      "cases": 56
+    },
+    {
+      "dataset": "glove_100",
+      "base_count": 100000,
+      "metric": "ip",
+      "cases": 56
+    },
+    {
+      "dataset": "glove_100",
+      "base_count": 250000,
+      "metric": "ip",
+      "cases": 56
+    },
+    {
+      "dataset": "cohere_wikipedia",
+      "base_count": 100000,
+      "metric": "ip",
+      "cases": 56
+    },
+    {
+      "dataset": "cohere_wikipedia",
+      "base_count": 250000,
+      "metric": "ip",
+      "cases": 56
+    }
+  ],
+  "requested_case_count": 560,
+  "workloads": [
+    {
+      "dataset": "sift_128",
+      "base_count": 100000,
+      "metric": "l2",
+      "cases": 56
+    },
+    {
+      "dataset": "sift_128",
+      "base_count": 250000,
+      "metric": "l2",
+      "cases": 56
+    },
+    {
+      "dataset": "gist_960",
+      "base_count": 100000,
+      "metric": "l2",
+      "cases": 56
+    },
+    {
+      "dataset": "gist_960",
+      "base_count": 250000,
+      "metric": "l2",
+      "cases": 56
+    },
+    {
+      "dataset": "deep_96",
+      "base_count": 100000,
+      "metric": "ip",
+      "cases": 56
+    },
+    {
+      "dataset": "deep_96",
+      "base_count": 250000,
+      "metric": "ip",
+      "cases": 56
+    },
+    {
+      "dataset": "glove_100",
+      "base_count": 100000,
+      "metric": "ip",
+      "cases": 56
+    },
+    {
+      "dataset": "glove_100",
+      "base_count": 250000,
+      "metric": "ip",
+      "cases": 56
+    },
+    {
+      "dataset": "cohere_wikipedia",
+      "base_count": 100000,
+      "metric": "ip",
+      "cases": 56
+    },
+    {
+      "dataset": "cohere_wikipedia",
+      "base_count": 250000,
+      "metric": "ip",
+      "cases": 56
+    }
+  ],
+  "skipped_resources": [],
+  "case_count": 560,
+  "resource_snapshot": {
+    "available_ram_bytes": 5262540800,
+    "local_free_bytes": 34201600000
+  }
+}

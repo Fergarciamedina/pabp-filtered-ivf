@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1260" height="534" viewBox="0 0 1260 534" role="img" aria-labelledby="title desc">
+<title id="title">B1 · Exact pre-filter</title>
+<desc id="desc">Exhaustive filtered search provides the reference for all approximate methods. Select eligible rows → Score every eligible vector → Rank and return. B1 has no IVF routing. Its scoring work grows with the number of eligible vectors and their dimension.</desc>
+<defs>
+<linearGradient id="banner"><stop stop-color="#11374f"/><stop offset="1" stop-color="#0d5a73"/></linearGradient>
+<marker id="tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+<path d="M0 0L8 4 0 8z" fill="#345b70"/></marker>
+</defs>
+<style>
+text{font-family:Arial,Helvetica,sans-serif}
+.title{font-size:34px;font-weight:700}.sub{font-size:17px}
+.phase{font-size:20px;font-weight:700}.name{font-size:16px;font-weight:700}
+.body{font-size:14px}.minor{font-size:12px}.port{font-size:11px;letter-spacing:1.15px;font-weight:700}
+.bit{font-family:monospace;font-size:16px;font-weight:700}
+.wire{stroke:#345b70;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<rect x="0" y="0" width="1260" height="534" rx="0" fill="#f8fbfd" stroke="none" stroke-width="1.4"/>
+<rect x="24" y="17" width="1212" height="90" rx="14" fill="url(#banner)" stroke="none" stroke-width="1.4"/>
+<text x="47" y="59" class="title" fill="white">B1 · Exact pre-filter</text>
+<text x="49" y="86" class="sub" fill="#dbf1f9">Exhaustive filtered search provides the reference for all approximate methods.</text>
+<rect x="24.0" y="133" width="384.0" height="260" rx="14" fill="#eff7fc" stroke="#12567c" stroke-width="1.4" stroke-dasharray="6 5"/>
+<circle cx="49.0" cy="162" r="13" fill="#12567c"/>
+<text x="49.0" y="167" class="body" fill="white" text-anchor="middle">1</text>
+<text x="70.0" y="169" class="phase" fill="#12567c">Select eligible rows</text>
+<rect x="38.0" y="184" width="356.0" height="62" rx="7" fill="white" stroke="none" stroke-width="1.4"/>
+<text x="47.0" y="201" class="port" fill="#12567c">INPUT</text>
+<text x="47.0" y="220" class="body" fill="#142d3e">Row metadata and predicate</text>
+<rect x="38.0" y="250" width="356.0" height="62" rx="7" fill="#eff7fc" stroke="none" stroke-width="1.4"/>
+<text x="47.0" y="267" class="port" fill="#12567c">OPERATION</text>
+<text x="47.0" y="286" class="body" fill="#142d3e">Resolve the predicate before scoring.</text>
+<rect x="38.0" y="316" width="356.0" height="62" rx="7" fill="white" stroke="none" stroke-width="1.4"/>
+<text x="47.0" y="333" class="port" fill="#12567c">OUTPUT</text>
+<text x="47.0" y="352" class="body" fill="#142d3e">Eligible row IDs E</text>
+<path class="wire" d="M413.0 268H433.0" marker-end="url(#tip)"/>
+<rect x="438.0" y="133" width="384.0" height="260" rx="14" fill="#f6f1fb" stroke="#5a4384" stroke-width="1.4" stroke-dasharray="6 5"/>
+<circle cx="463.0" cy="162" r="13" fill="#5a4384"/>
+<text x="463.0" y="167" class="body" fill="white" text-anchor="middle">2</text>
+<text x="484.0" y="169" class="phase" fill="#5a4384">Score every eligible vector</text>
+<rect x="452.0" y="184" width="356.0" height="62" rx="7" fill="white" stroke="none" stroke-width="1.4"/>
+<text x="461.0" y="201" class="port" fill="#5a4384">INPUT</text>
+<text x="461.0" y="220" class="body" fill="#142d3e">E, query q and base vectors</text>
+<rect x="452.0" y="250" width="356.0" height="62" rx="7" fill="#f6f1fb" stroke="none" stroke-width="1.4"/>
+<text x="461.0" y="267" class="port" fill="#5a4384">OPERATION</text>
+<text x="461.0" y="286" class="body" fill="#142d3e">Gather vectors in chunks.</text>
+<text x="461.0" y="303" class="body" fill="#142d3e">Compute squared L2 or inner product.</text>
+<rect x="452.0" y="316" width="356.0" height="62" rx="7" fill="white" stroke="none" stroke-width="1.4"/>
+<text x="461.0" y="333" class="port" fill="#5a4384">OUTPUT</text>
+<text x="461.0" y="352" class="body" fill="#142d3e">One score for each eligible ID</text>
+<path class="wire" d="M827.0 268H847.0" marker-end="url(#tip)"/>
+<rect x="852.0" y="133" width="384.0" height="260" rx="14" fill="#edf8f3" stroke="#096d60" stroke-width="1.4" stroke-dasharray="6 5"/>
+<circle cx="877.0" cy="162" r="13" fill="#096d60"/>
+<text x="877.0" y="167" class="body" fill="white" text-anchor="middle">3</text>
+<text x="898.0" y="169" class="phase" fill="#096d60">Rank and return</text>
+<rect x="866.0" y="184" width="356.0" height="62" rx="7" fill="white" stroke="none" stroke-width="1.4"/>
+<text x="875.0" y="201" class="port" fill="#096d60">INPUT</text>
+<text x="875.0" y="220" class="body" fill="#142d3e">Scores, IDs and requested k</text>
+<rect x="866.0" y="250" width="356.0" height="62" rx="7" fill="#edf8f3" stroke="none" stroke-width="1.4"/>
+<text x="875.0" y="267" class="port" fill="#096d60">OPERATION</text>
+<text x="875.0" y="286" class="body" fill="#142d3e">Rank by metric and break ties by ID.</text>
+<rect x="866.0" y="316" width="356.0" height="62" rx="7" fill="white" stroke="none" stroke-width="1.4"/>
+<text x="875.0" y="333" class="port" fill="#096d60">OUTPUT</text>
+<text x="875.0" y="352" class="body" fill="#142d3e">Up to k exact eligible IDs</text>
+<text x="875.0" y="369" class="body" fill="#142d3e">Number of eligible rows scored</text>
+<rect x="24" y="419" width="1212" height="51" rx="10" fill="#e5f4ee" stroke="#78aaa0" stroke-width="1.4"/>
+<text x="39" y="451" class="bit" fill="#096d60">Example: eligible IDs [2, 5, 9]  →  squared distances [4.2, 0.8, 1.5]  →  top 2 [5, 9]</text>
+<text x="26" y="502" class="body" fill="#456072">B1 has no IVF routing. Its scoring work grows with the number of eligible vectors and their dimension.</text>
+</svg>

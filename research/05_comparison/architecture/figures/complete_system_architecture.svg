@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1540" height="844" viewBox="0 0 1540 844" role="img" aria-labelledby="title desc">
+<title id="title">PABP · Complete System Architecture</title>
+<desc id="desc">Precomputed vectors feed shared IVF and PABP block summaries. A query probes IVF; the bitwise AND of block and allowed category words drives the zero-test routing. Eligible survivors are ranked and audited against three baselines.</desc>
+<defs>
+<linearGradient id="banner"><stop stop-color="#11374f"/><stop offset="1" stop-color="#0d5a73"/></linearGradient>
+<marker id="tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+<path d="M0 0L8 4 0 8z" fill="#345b70"/></marker>
+</defs>
+<style>
+text{font-family:Arial,Helvetica,sans-serif}
+.title{font-size:34px;font-weight:700}.sub{font-size:17px}
+.phase{font-size:20px;font-weight:700}.name{font-size:16px;font-weight:700}
+.body{font-size:14px}.minor{font-size:12px}.port{font-size:11px;letter-spacing:1.15px;font-weight:700}
+.bit{font-family:monospace;font-size:16px;font-weight:700}
+.wire{stroke:#345b70;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<rect x="0" y="0" width="1540" height="844" rx="0" fill="#f8fbfd" stroke="none" stroke-width="1.4"/>
+<rect x="24" y="17" width="1492" height="90" rx="14" fill="url(#banner)" stroke="none" stroke-width="1.4"/>
+<text x="47" y="59" class="title" fill="white">PABP · Complete System Architecture</text>
+<text x="49" y="86" class="sub" fill="#dbf1f9">Five vector families flow through the same filtered search architecture.</text>
+<rect x="24" y="134" width="250" height="520" rx="14" fill="#eff7fc" stroke="#12567c" stroke-width="1.4" stroke-dasharray="6 5"/>
+<circle cx="49" cy="163" r="13" fill="#12567c"/>
+<text x="49" y="168" class="body" fill="white" text-anchor="middle">1</text>
+<text x="70" y="170" class="phase" fill="#12567c">Vector inputs</text>
+<rect x="298" y="134" width="310" height="520" rx="14" fill="#f6f1fb" stroke="#5a4384" stroke-width="1.4" stroke-dasharray="6 5"/>
+<circle cx="323" cy="163" r="13" fill="#5a4384"/>
+<text x="323" y="168" class="body" fill="white" text-anchor="middle">2</text>
+<text x="344" y="170" class="phase" fill="#5a4384">Build the index</text>
+<rect x="632" y="134" width="584" height="520" rx="14" fill="#edf8f3" stroke="#096d60" stroke-width="1.4" stroke-dasharray="6 5"/>
+<circle cx="657" cy="163" r="13" fill="#096d60"/>
+<text x="657" y="168" class="body" fill="white" text-anchor="middle">3</text>
+<text x="678" y="170" class="phase" fill="#096d60">Filtered search · PABP</text>
+<rect x="1240" y="134" width="276" height="520" rx="14" fill="#fcf6eb" stroke="#875928" stroke-width="1.4" stroke-dasharray="6 5"/>
+<circle cx="1265" cy="163" r="13" fill="#875928"/>
+<text x="1265" y="168" class="body" fill="white" text-anchor="middle">4</text>
+<text x="1286" y="170" class="phase" fill="#875928">Ranked results</text>
+<rect x="42" y="202" width="214" height="38" rx="5" fill="white" stroke="#bfd8e7" stroke-width="1.4"/>
+<text x="50" y="217" class="body" fill="#12567c">SIFT</text>
+<text x="50" y="233" class="minor" fill="#456072">Local image features</text>
+<text x="248" y="219" class="minor" fill="#456072" text-anchor="end">128D</text>
+<rect x="42" y="245" width="214" height="38" rx="5" fill="white" stroke="#bfd8e7" stroke-width="1.4"/>
+<text x="50" y="260" class="body" fill="#12567c">GIST</text>
+<text x="50" y="276" class="minor" fill="#456072">Global image descriptors</text>
+<text x="248" y="262" class="minor" fill="#456072" text-anchor="end">960D</text>
+<rect x="42" y="288" width="214" height="38" rx="5" fill="white" stroke="#bfd8e7" stroke-width="1.4"/>
+<text x="50" y="303" class="body" fill="#12567c">Deep</text>
+<text x="50" y="319" class="minor" fill="#456072">Learned image features</text>
+<text x="248" y="305" class="minor" fill="#456072" text-anchor="end">96D</text>
+<rect x="42" y="331" width="214" height="38" rx="5" fill="white" stroke="#bfd8e7" stroke-width="1.4"/>
+<text x="50" y="346" class="body" fill="#12567c">GloVe</text>
+<text x="50" y="362" class="minor" fill="#456072">Word embeddings</text>
+<text x="248" y="348" class="minor" fill="#456072" text-anchor="end">100D</text>
+<rect x="42" y="374" width="214" height="38" rx="5" fill="white" stroke="#bfd8e7" stroke-width="1.4"/>
+<text x="50" y="389" class="body" fill="#12567c">Cohere Wikipedia</text>
+<text x="50" y="405" class="minor" fill="#456072">Passage embeddings</text>
+<text x="248" y="391" class="minor" fill="#456072" text-anchor="end">1,024D</text>
+<rect x="42" y="432" width="214" height="65" rx="8" fill="white" stroke="#12567c" stroke-width="1.4"/>
+<text x="54" y="456" class="name" fill="#12567c">Base vectors X</text>
+<text x="54" y="478" class="body" fill="#142d3e">100k / 250k rows per family</text>
+<rect x="42" y="527" width="214" height="65" rx="8" fill="white" stroke="#12567c" stroke-width="1.4"/>
+<text x="54" y="551" class="name" fill="#12567c">Query q and predicate</text>
+<text x="54" y="573" class="body" fill="#142d3e">Held-out q and category filter</text>
+<rect x="321" y="215" width="264" height="104" rx="8" fill="white" stroke="#5a4384" stroke-width="1.4"/>
+<text x="333" y="239" class="name" fill="#5a4384">Train shared FAISS IVF</text>
+<text x="333" y="261" class="body" fill="#142d3e">Fit coarse centroids on X.</text>
+<text x="333" y="279" class="body" fill="#142d3e">Store row IDs in inverted lists.</text>
+<rect x="321" y="374" width="264" height="130" rx="8" fill="white" stroke="#5a4384" stroke-width="1.4"/>
+<text x="333" y="398" class="name" fill="#5a4384">Precompute block words</text>
+<text x="333" y="420" class="body" fill="#142d3e">Split consecutive IDs.</text>
+<text x="333" y="438" class="body" fill="#142d3e">Combine category bits.</text>
+<text x="333" y="456" class="body" fill="#142d3e">One uint64 M per block.</text>
+<path class="wire" d="M509 439H526M509 458H526M570 448H580"/>
+<path d="M520 427Q550 423 571 448Q550 473 520 469Q537 448 520 427Z" fill="#ede4f6" stroke="#5a4384" stroke-width="1.7"/>
+<text x="546" y="452" class="minor" fill="#5a4384" text-anchor="middle">OR</text>
+<rect x="321" y="532" width="264" height="65" rx="8" fill="white" stroke="#5a4384" stroke-width="1.4"/>
+<text x="333" y="556" class="name" fill="#5a4384">Category codes per row</text>
+<text x="333" y="578" class="body" fill="#142d3e">Seeded synthetic benchmark labels</text>
+<path class="wire" d="M256 455H284V266H321" marker-end="url(#tip)"/>
+<path class="wire" d="M450 319V374" marker-end="url(#tip)"/>
+<path class="wire" d="M450 532V504" marker-end="url(#tip)"/>
+<path class="wire" d="M256 558H277V626H653V456H668" marker-end="url(#tip)"/>
+<text x="371" y="622" class="minor" fill="#456072">Query q and allowed categories</text>
+<rect x="654" y="215" width="221" height="72" rx="8" fill="white" stroke="#096d60" stroke-width="1.4"/>
+<text x="666" y="239" class="name" fill="#096d60">Probe IVF lists</text>
+<text x="666" y="261" class="body" fill="#142d3e">Open the nearest nprobe lists.</text>
+<rect x="949" y="215" width="242" height="72" rx="8" fill="white" stroke="#096d60" stroke-width="1.4"/>
+<text x="961" y="239" class="name" fill="#096d60">Read selected block words</text>
+<text x="961" y="261" class="body" fill="#142d3e">Bring in M for the open lists.</text>
+<rect x="668" y="416" width="149" height="79" rx="8" fill="white" stroke="#096d60" stroke-width="1.4"/>
+<text x="680" y="440" class="name" fill="#096d60">Encode filter</text>
+<text x="680" y="462" class="body" fill="#142d3e">Allowed word A</text>
+<rect x="1078" y="393" width="113" height="65" rx="8" fill="#fff0eb" stroke="#a23a2e" stroke-width="1.4"/>
+<text x="1090" y="417" class="name" fill="#a23a2e">Skip block</text>
+<text x="1090" y="439" class="body" fill="#142d3e">Next block</text>
+<rect x="909" y="528" width="282" height="69" rx="8" fill="white" stroke="#096d60" stroke-width="1.4"/>
+<text x="921" y="552" class="name" fill="#096d60">Check rows and score matches</text>
+<text x="921" y="574" class="body" fill="#142d3e">Read rows only in surviving blocks.</text>
+<path class="wire" d="M585 253H654" marker-end="url(#tip)"/>
+<path class="wire" d="M585 407H619V261" stroke-dasharray="6 4"/>
+<path class="wire" d="M619 245V194H1071V215" stroke-dasharray="6 4" marker-end="url(#tip)"/>
+<text x="796" y="190" class="minor" fill="#456072">Stored presence words</text>
+<path class="wire" d="M875 251H949" marker-end="url(#tip)"/>
+<path class="wire" d="M665 456V301H770V287" marker-end="url(#tip)"/>
+<circle cx="665" cy="456" r="3" fill="#345b70"/>
+<path class="wire" d="M1071 287V328H831V399H851" marker-end="url(#tip)"/>
+<path class="wire" d="M817 456H851" marker-end="url(#tip)"/>
+<text x="834" y="391" class="bit" fill="#096d60">M</text>
+<text x="831" y="477" class="bit" fill="#096d60">A</text>
+<path d="M851 373H891A51 51 0 0 1 891 475H851Z" fill="#d9efe6" stroke="#096d60" stroke-width="2"/>
+<text x="891" y="417" class="name" fill="#096d60" text-anchor="middle">AND</text>
+<text x="891" y="438" class="bit" fill="#096d60" text-anchor="middle">M ∧ A</text>
+<path class="wire" d="M942 425H972" marker-end="url(#tip)"/>
+<path d="M1013 387L1054 425 1013 463 972 425Z" fill="white" stroke="#096d60" stroke-width="2"/>
+<text x="1013" y="430" class="bit" fill="#096d60" text-anchor="middle">= 0?</text>
+<path class="wire" d="M1054 425H1078" marker-end="url(#tip)"/>
+<text x="1065" y="417" class="minor" fill="#456072" text-anchor="middle">yes</text>
+<path class="wire" d="M1013 463V528" marker-end="url(#tip)"/>
+<text x="1024" y="488" class="minor" fill="#456072">no</text>
+<path class="wire" d="M1191 563H1262" marker-end="url(#tip)"/>
+<rect x="1262" y="528" width="230" height="69" rx="8" fill="white" stroke="#875928" stroke-width="1.4"/>
+<text x="1274" y="552" class="name" fill="#875928">Top-k eligible IDs</text>
+<text x="1274" y="574" class="body" fill="#142d3e">Rank by the dataset metric.</text>
+<rect x="1262" y="217" width="230" height="94" rx="8" fill="white" stroke="#875928" stroke-width="1.4"/>
+<text x="1274" y="241" class="name" fill="#875928">Application result</text>
+<text x="1274" y="263" class="body" fill="#142d3e">Scores and ranked row IDs</text>
+<text x="1274" y="281" class="body" fill="#142d3e">Optional external IDs</text>
+<rect x="1262" y="372" width="230" height="88" rx="8" fill="white" stroke="#875928" stroke-width="1.4"/>
+<text x="1274" y="396" class="name" fill="#875928">Benchmark trace</text>
+<text x="1274" y="418" class="body" fill="#142d3e">Ranked row IDs, query time</text>
+<text x="1274" y="436" class="body" fill="#142d3e">and available work counters</text>
+<path class="wire" d="M1377 528V460" marker-end="url(#tip)"/>
+<path class="wire" d="M1465 528V488H1502V267H1492" marker-end="url(#tip)"/>
+<path class="wire" d="M1492 425H1528V761H1492" stroke-dasharray="6 4" marker-end="url(#tip)"/>
+<rect x="24" y="680" width="1492" height="145" rx="14" fill="#f0f4f7" stroke="#55788d" stroke-width="1.4" stroke-dasharray="6 5"/>
+<text x="43" y="708" class="name" fill="#12567c">BENCHMARK · same base, held-out queries, metric and eligibility</text>
+<rect x="43" y="725" width="257" height="66" rx="8" fill="white" stroke="#12567c" stroke-width="1.4"/>
+<text x="55" y="749" class="name" fill="#12567c">B1 · Exact pre-filter</text>
+<text x="55" y="771" class="body" fill="#142d3e">Exact filtered target</text>
+<rect x="321" y="725" width="257" height="66" rx="8" fill="white" stroke="#12567c" stroke-width="1.4"/>
+<text x="333" y="749" class="name" fill="#12567c">B2 · IVF post-filter</text>
+<text x="333" y="771" class="body" fill="#142d3e">Shared IVF · filter ranked pool</text>
+<rect x="599" y="725" width="257" height="66" rx="8" fill="white" stroke="#12567c" stroke-width="1.4"/>
+<text x="611" y="749" class="name" fill="#12567c">B3 · FAISS bitmap</text>
+<text x="611" y="771" class="body" fill="#142d3e">Shared IVF · filter in native scan</text>
+<rect x="970" y="725" width="522" height="66" rx="8" fill="white" stroke="#875928" stroke-width="1.4"/>
+<text x="982" y="749" class="name" fill="#875928">Audit and compare B1–B4</text>
+<text x="982" y="771" class="body" fill="#142d3e">Recall@10, completeness, p50/p95, throughput and pruning work</text>
+<path class="wire" d="M171.5 791V804"/>
+<path class="wire" d="M449.5 791V804"/>
+<path class="wire" d="M727.5 791V804"/>
+<path class="wire" d="M171.5 804H948V758H970" marker-end="url(#tip)"/>
+</svg>

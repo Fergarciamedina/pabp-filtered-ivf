@@ -1,0 +1,9 @@
+{
+  "sizes": [100000, 250000],
+  "queries": 100,
+  "warmup": 5,
+  "repetitions": 3,
+  "nprobes": [8],
+  "block_sizes": [64],
+  "candidate_budgets": [100]
+}

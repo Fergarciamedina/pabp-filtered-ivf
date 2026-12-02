@@ -1,50 +1,68 @@
 # Predicate-Aware Block Pruning for Filtered IVF Search
 
-PABP searches for nearby vectors that match a category filter. It builds summaries for blocks of IVF rows, then uses those summaries to skip blocks that contain no allowed category.
+This project compares four filtered vector-search methods on five vector datasets. B1 exact pre-filtering supplies the reference results; B2 IVF post-filtering and B3 FAISS bitmap filtering are baselines; B4 PABP adds reusable category summaries to IVF blocks. The project measures retrieval quality, work, memory and latency under controlled metadata filters.
 
-![PABP block diagram showing index construction, category filtering and ranked output](docs/figures/pabp_blocks.svg)
+All five benchmark families—SIFT, GIST, Deep, GloVe and Cohere Wikipedia—are represented and evaluated as dense, fixed-width vectors. PABP's block pruning skips groups of IVF rows based on categorical summaries; it does not make the vectors sparse. Here, *dense* describes the vector representation and storage, not a guarantee that every coordinate is nonzero. See the [dataset inventory](research/05_comparison/DATASETS.md) and [PABP study](research/04_pabp/STUDY.md) for details and the distinction from sparse-retrieval work such as SEISMIC.
 
-[Editable PABP diagram in Draw.io](docs/figures/pabp_blocks.drawio)
+[Four-method interactive lecture](research/04_pabp/learning/kmeans-ivf-pabp-lecture.html) · [Research catalog](research/RESEARCH_CATALOG.md) · [Code catalog](src/CODE_CATALOG.md) · [Comparison and results](research/05_comparison/FOUR_METHOD_COMPARISON_GUIDE.md)
 
-## Use PABP with your data
+## Repository structure
 
-Use Python 3.11. From the repository root, install the library with `python -m pip install -e .`. For Parquet input, install with `python -m pip install -e '.[parquet]'`.
-
-```python
-from pabp import PABPIndex
-
-# records come from your database or file reader. Field names come from your schema.
-index = PABPIndex.from_records(
-    records, vector_field=vector_field, category_field=category_field, id_field=id_field
-)
-hits, = index.search(query_vector, [category_to_match], k=10)
-print(hits.external_ids, hits.scores)
+```text
+src/                         Reusable implementation, grouped in reading order
+├── 00_knn_reference/knn/     Exact filtered-neighbor reference
+├── 01_exact_prefilter/exact_prefilter/
+├── 02_ivf_postfilter/ivf_postfilter/
+├── 03_faiss_bitmap/faiss_bitmap/
+└── 04_pabp/pabp/             Public API, shared IVF primitives and PABP
+research/                    Scientific explanation and evaluation
+├── data/                     Raw source cache and dataset provenance
+├── 00_knn_reference/<dataset>/
+├── 01_exact_prefilter/<dataset>/
+├── 02_ivf_postfilter/<dataset>/
+├── 03_faiss_bitmap/<dataset>/
+├── 04_pabp/                   Study, dataset results, docs and one learning HTML
+└── 05_comparison/             Shared evaluation, metrics, results and figures
 ```
 
-If you already have matrices and a category array, call `PABPIndex(vectors, categories, ids=ids)`. For a file on disk, run the installed command and pass the field names and allowed value from your dataset or application.
+Each method's research study links to its implementation guide and source. Shared IVF construction and ranking helpers live in `src/04_pabp/pabp/ivf.py`; `src/04_pabp/pabp/search.py` preserves convenient imports for the comparison runner.
+
+## Data model and metadata
+
+Each vector is one row in the indexed base matrix. Its row position is the internal vector ID used by IVF and by the aligned metadata column. A practical database row can also contain an external image, document or product ID and other fields. The embedding is a vector-valued column; it is not a single scalar cell in the search index.
+
+The five source datasets provide vectors and held-out queries. The four ANN-Benchmarks HDF5 sources do not provide the categorical labels used by this study. Cohere Parquet records include source metadata, but the controlled experiments generate their own categorical eligibility workloads rather than using those domain fields. The runner generates seeded random or vector-correlated labels/masks at specified selectivities and supplies the same eligible row set to B1–B4. These generated predicates are experiment inputs, not edits to source datasets. The public PABP API can instead consume an existing category field supplied by the caller. See [dataset inventory and label generation](research/05_comparison/DATASETS.md) and [API usage](research/04_pabp/docs/API_AND_USAGE.md).
+
+The lecture's 16-row image catalog is a synthetic teaching example. It shows the embedding coordinates alongside IDs and synthetic `collection` labels. Its values are not any of the five benchmark datasets.
+
+## Install and use
+
+Use Python 3.11 on Linux or macOS. Install the package and research dependencies with:
 
 ```bash
-pabp-query --data "$DATA_FILE" --queries "$QUERY_FILE" \
-  --vector-column "$VECTOR_FIELD" --category-column "$CATEGORY_FIELD" \
-  --id-column "$ID_FIELD" --allowed "$CATEGORY_VALUE" --k 10
+bash setup.sh
+source .venv/bin/activate
 ```
 
-The command accepts Parquet, JSON Lines and NumPy with CSV metadata. It returns one JSON object per query with ranked row IDs, scores and any original IDs you supplied. [Input assumptions, database examples and output fields](docs/USAGE.md)
+The public API and command-line examples are in [PABP API and usage](research/04_pabp/docs/API_AND_USAGE.md). The package builds the IVF index and PABP summaries in memory when constructing `PABPIndex`; experiments rebuild them when they run. Raw datasets, prepared arrays, generated masks and local campaign outputs are kept outside version control.
 
-## Reproduce the research
+## Reproduce and inspect results
 
-![Benchmark block diagram showing indexed vectors, held-out queries, four methods and measurement](research/docs/figures/evaluation_blocks.svg)
+Read the [comparison guide](research/05_comparison/FOUR_METHOD_COMPARISON_GUIDE.md) for the evaluator, and the [reproduction guide](research/05_comparison/REPRODUCTION_GUIDE.md) for commands and data acquisition. The reference and sweep metric tables, audits, campaign plans, analysis notes, SVG figures and compact detailed-run ZIPs are under `research/05_comparison/results/` and are not excluded by `.gitignore`. The unpacked per-query run directories and historical `project/results_archive` (now under `research/05_comparison/results/legacy_archive/project_results_archive/`) are retained locally but excluded from Git to avoid checking in tens or hundreds of megabytes of detailed run files. See [which artifacts are tracked](research/05_comparison/results/RECORDED_EXPERIMENTS.md#version-controlled-result-artifacts).
 
-[Editable benchmark diagram in Draw.io](research/docs/figures/evaluation_blocks.drawio) · [Dataset origins, split policy and a real text query](research/docs/DATA_STATUS.md)
+The local `project/data/` workspace folder is outside this repository. Its stages are `input/raw_dataset/<dataset>/source/` for raw sources, `process/<dataset>/` for prepared metadata and historical generated masks, and `output/` for optional API responses saved by a caller. The benchmark writes research runs under `research/05_comparison/results/`; each run has its own predicates and per-query outputs. The active runner's default source location is `research/data/sources/`, which is Git-ignored. Use `--data-dir /path/to/project/data/input/raw_dataset` to point to the workspace sources. [Dataset provenance](research/data/DATA_PROVENANCE.md) and the [dataset inventory](research/05_comparison/DATASETS.md) explain acquisition, partitioning and generated outputs.
 
-Install the experiment dependencies with `python -m pip install -r research/requirements.txt`. Run these commands from the repository root.
+## Method links
 
-```bash
-python research/run_scalability.py --stage run --dataset sift_128 \
-  --config research/configs/scalability_validation.json --run-id sift_validation \
-  --download --resume
-python research/audit_results.py --suite results/suites/sift_validation
-python research/visualize_results.py --suite results/suites/sift_validation
-```
+| Method | Scientific study | Reusable code |
+|---|---|---|
+| B1 · Exact pre-filter | [Study](research/01_exact_prefilter/STUDY.md) | [Code guide](src/01_exact_prefilter/exact_prefilter/CODE_GUIDE.md) · [`__init__.py`](src/01_exact_prefilter/exact_prefilter/__init__.py) |
+| B2 · IVF post-filter | [Study](research/02_ivf_postfilter/STUDY.md) | [Code guide](src/02_ivf_postfilter/ivf_postfilter/CODE_GUIDE.md) · [`__init__.py`](src/02_ivf_postfilter/ivf_postfilter/__init__.py) |
+| B3 · FAISS bitmap | [Study](research/03_faiss_bitmap/STUDY.md) | [Code guide](src/03_faiss_bitmap/faiss_bitmap/CODE_GUIDE.md) · [`__init__.py`](src/03_faiss_bitmap/faiss_bitmap/__init__.py) |
+| B4 · PABP | [Study and learning material](research/04_pabp/STUDY.md) | [Code guide](src/04_pabp/pabp/CODE_GUIDE.md) · [Public API](research/04_pabp/docs/API_AND_USAGE.md) |
 
-This example reproduces the SIFT validation. To evaluate your own matrices, supply `--base`, `--queries`, `--metric` and `--sizes`. The investigation compares each method on the same vectors, queries, filter, metric and requested result count. [Research guide](research/README.md) · [Engineering rationale](research/docs/DESIGN_RATIONALE.md) · [Measured results](research/docs/RESULTS.md)
+The shared comparison contains the experiment scripts, protocol, configurations, metrics, result audits, plots and dataset inventory. [Code catalog](src/CODE_CATALOG.md) · [Research catalog](research/RESEARCH_CATALOG.md)
+
+## Acknowledgements
+
+See [data, software and research attribution](research/ACKNOWLEDGEMENTS.md).

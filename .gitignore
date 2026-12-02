@@ -1,4 +1,10 @@
 # Local datasets and generated outputs
+# Current local data and outputs
+/research/data/sources/
+/research/05_comparison/results/suites/
+/research/05_comparison/results/extracted/
+/research/05_comparison/results/custom/
+# Legacy local paths from earlier revisions
 /data/
 /results/
 *.hdf5
@@ -20,3 +26,6 @@ dist/
 # Index and notebook artifacts outside the standard output directory
 *.faiss
 *.ipynb_checkpoints/
+
+# Historical detailed experiment archive retained locally under research
+/research/05_comparison/results/legacy_archive/

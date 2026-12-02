@@ -1,0 +1,8 @@
+{
+  "cases": 560,
+  "method_summaries": 2240,
+  "recall_completeness_rows_checked": 17920,
+  "b3_b4_pairs_checked": 4480,
+  "b3_b4_identical_id_sets": 4480,
+  "independent_float64_first_query_checks_during_run": 80
+}

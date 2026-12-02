@@ -1,0 +1,9 @@
+# B2 IVF post-filter results on Deep
+
+Dataset family: Learned image features. Vector dimension: 96. Distance: Inner product on normalized vectors.
+
+This page records the B2 results for this dataset. The campaign uses nested indexed prefixes of 50k, 100k, 150k, 200k and 250k rows; 100 held-out queries; three timed repetitions; selectivities of 50%, 10%, 1% and 0.1%; and random and vector-correlated metadata. All other methods use the same dataset rows, queries and predicates in the matching scenarios.
+
+The dataset-specific measurements are in [B2_DEEP_96_METRICS.csv](B2_DEEP_96_METRICS.csv). Columns include Recall@10 against exact filtered KNN, completeness, p50/p95 latency, sequential QPS and method-specific work/build measurements. Read the [shared metric definitions](../../05_comparison/metrics/METRIC_CATALOG.md) for formulas and counter semantics.
+
+The four-method comparison for this dataset is in [the shared comparison results](../../05_comparison/results/scalability_5sizes/by_dataset/deep_96/DEEP_96_METHOD_COMPARISON.md). The reusable implementation is documented in [the code guide](../../../src/02_ivf_postfilter/ivf_postfilter/CODE_GUIDE.md); the method study is [here](../STUDY.md).

@@ -16,4 +16,10 @@ parquet = ["pyarrow==17.0.0"]
 pabp-query = "pabp.cli:main"
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = [
+  "src/00_knn_reference",
+  "src/01_exact_prefilter",
+  "src/02_ivf_postfilter",
+  "src/03_faiss_bitmap",
+  "src/04_pabp",
+]

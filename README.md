@@ -4,7 +4,7 @@ This project compares four filtered vector-search methods on five vector dataset
 
 All five benchmark families—SIFT, GIST, Deep, GloVe and Cohere Wikipedia—are represented and evaluated as dense, fixed-width vectors. PABP's block pruning skips groups of IVF rows based on categorical summaries; it does not make the vectors sparse. Here, *dense* describes the vector representation and storage, not a guarantee that every coordinate is nonzero. See the [dataset inventory](research/05_comparison/DATASETS.md) and [PABP study](research/04_pabp/STUDY.md) for details and the distinction from sparse-retrieval work such as SEISMIC.
 
-[Four-method interactive lecture](research/04_pabp/learning/kmeans-ivf-pabp-lecture.html) · [Research catalog](research/RESEARCH_CATALOG.md) · [Code catalog](src/CODE_CATALOG.md) · [Comparison and results](research/05_comparison/FOUR_METHOD_COMPARISON_GUIDE.md)
+[Open the interactive lecture](https://fergarciamedina.github.io/pabp-filtered-ivf/) · [HTML source](research/04_pabp/learning/kmeans-ivf-pabp-lecture.html) · [Research catalog](research/RESEARCH_CATALOG.md) · [Code catalog](src/CODE_CATALOG.md) · [Comparison and results](research/05_comparison/FOUR_METHOD_COMPARISON_GUIDE.md)
 
 ## Repository structure
 

@@ -3,9 +3,6 @@ name: Publish PABP learning page
 on:
   push:
     branches: [main]
-    paths:
-      - research/04_pabp/learning/kmeans-ivf-pabp-lecture.html
-      - .github/workflows/publish-learning-page.yml
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,14 @@
+{
+  "sizes": [50000, 100000, 150000, 200000, 250000],
+  "queries": 100,
+  "warmup": 5,
+  "repetitions": 3,
+  "nprobes": [4, 16],
+  "block_sizes": [64],
+  "candidate_budgets": [100],
+  "anchor": {
+    "nprobe": 4,
+    "block_size": 64,
+    "candidate_budget": 100
+  }
+}

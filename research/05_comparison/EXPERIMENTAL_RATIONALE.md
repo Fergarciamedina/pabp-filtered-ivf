@@ -6,7 +6,7 @@ The design asks when block summaries reduce work enough to compensate for their 
 
 ## Index, parameters and controls
 
-| Choice | Scientific or engineering basis |
+| Choice | Study or engineering reason |
 | --- | --- |
 | Use FAISS `IndexIVFFlat` and one shared IVF build per dataset prefix | IVF routes a query by centroid similarity. Keeping original float32 vectors avoids introducing a separate quantization error. B2–B4 start from the same list assignments and use the same probe count in each scenario. This isolates their filtering paths under the same routing. [FAISS paper](https://arxiv.org/abs/2401.08281) · [Index types](https://github.com/facebookresearch/faiss/wiki/Faiss-indexes) |
 | Fix `nlist=128` and train on a seeded base sample | A fixed centroid count controls one source of variability as prefixes grow. The code uses `min(N, max(10000, 40*nlist))` training rows, which gives 10,000 rows at both measured sizes, about 78 examples per centroid on average. The design treats 128 as a controlled setting. It makes no tuning claim. [Training code](../../src/04_pabp/pabp/ivf.py) |

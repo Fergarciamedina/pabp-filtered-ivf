@@ -1,6 +1,6 @@
 # Four-Method Comparison Guide
 
-[Research guide](../RESEARCH_CATALOG.md) · [Source guide](../../src/CODE_CATALOG.md) · [Recorded results and figures](results/RECORDED_EXPERIMENTS.md)
+[Research guide](../RESEARCH_CATALOG.md) · [Source guide](../../src/CODE_CATALOG.md) · [Execution flow](architecture/EXECUTION_FLOW.md) · [Scope and evidence](PROJECT_SCOPE_AND_EVIDENCE.md) · [Recorded results and figures](results/RECORDED_EXPERIMENTS.md)
 
 This directory evaluates B1 exact pre-filter, B2 IVF post-filter, B3 FAISS bitmap and B4 PABP on shared inputs. An exhaustive full-base [KNN reference](../00_knn_reference/STUDY.md) independently supplies exact filtered top-k IDs; it is not counted as a competing method. The runner imports each reusable search implementation from `src/`. [Method studies](../RESEARCH_CATALOG.md)
 

@@ -4,7 +4,7 @@ This record credits the algorithms, datasets, software, and prior work used in t
 
 ## Acknowledgments
 
-The project acknowledges the FAISS developers, the ANN-Benchmarks maintainers, the creators of the original SIFT, GIST, Deep, and GloVe vectors, and CohereLabs for publishing the Wikipedia embeddings. Their software and datasets make the controlled comparison possible. The vector database project defines the filtered ANN problem and motivates the controlled evaluation. The documentation and stage diagrams use the organization of the companion [MedCLIPSeg++ project](https://github.com/Fergarciamedina/MedCLIPSeg-plus-plus) as a design reference. Specific scientific and software contributions follow below.
+The project acknowledges the FAISS developers, the ANN-Benchmarks maintainers, the creators of the original SIFT, GIST, Deep, and GloVe vectors, and CohereLabs for publishing the Wikipedia embeddings. Their software and datasets make the controlled comparison possible. The vector database project defines the filtered ANN problem and motivates the controlled evaluation. The documentation and stage diagrams use the organization of the companion [MedCLIPSeg++ project](https://github.com/Fergarciamedina/MedCLIPSeg-plus-plus) as a design reference. Specific method and software contributions follow below.
 
 The interactive learning material was informed by the professor's lectures on vector representations, exact and approximate search, k-means clustering and IVF. The examples and browser simulations in the lecture are synthetic teaching material created for this project.
 

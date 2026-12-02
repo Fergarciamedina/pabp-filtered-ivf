@@ -49,7 +49,7 @@ def add_paths(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--data-dir", type=Path, default=Path(os.environ.get(
         "PABP_DATA_DIR", comparison.parent / "data" / "sources")))
     parser.add_argument("--results-dir", type=Path, default=Path(os.environ.get(
-        "PABP_RESULTS_DIR", comparison / "results")))
+        "PABP_RESULTS_DIR", comparison / "results" / "local_archive")))
 
 
 def load_workload(prepared: Path, dataset: str, count: int, query_count: int, metric: str) -> tuple:

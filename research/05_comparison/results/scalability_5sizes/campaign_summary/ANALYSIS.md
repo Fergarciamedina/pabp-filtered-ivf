@@ -20,10 +20,11 @@ The independent audit recalculated recall and completeness for all 240,000 metho
 - [`reference_comparison.csv`](reference_comparison.csv) contains the four methods at the fixed anchor settings used in the figures.
 - [`correctness_audit.json`](correctness_audit.json) contains the independent audit counts.
 - [`plan.json`](plan.json) records the datasets, settings, code fingerprint and requested workload sizes.
-- [Per-dataset method results](../by_dataset/) contain side-by-side B1–B4 tables for each family.
-- [Across-dataset comparison](../across_datasets/FIVE_DATASET_COMPARISON.md) contains the multi-family summary and [panel figures](../across_datasets/figures/).
+- [Campaign map](../CAMPAIGN_MAP.md) explains the evaluation hierarchy and scenario counts.
+- [Per-dataset method results](../CAMPAIGN_MAP.md) link to separate random and correlated folders for each family.
+- [Across-dataset comparison](../across_datasets/FIVE_DATASET_COMPARISON.md) contains the multi-family summary and [figures grouped by distribution](../across_datasets/figures/FIGURE_INDEX.md).
 
-Query-level CSVs, exact result IDs and per-scenario manifests remain in the ignored local suite at `research/05_comparison/results/suites/knn_scalability_5sizes_v2/`. The raw datasets and generated masks also remain outside Git.
+Query-level CSVs, exact result IDs and per-scenario manifests remain in the ignored local suite at `research/05_comparison/results/local_archive/suites/knn_scalability_5sizes_v2/`. The raw datasets and generated masks also remain outside Git.
 
 ## Reproduce
 
@@ -35,9 +36,9 @@ python research/05_comparison/run_scalability.py --stage run \
   --config research/05_comparison/configs/scalability_5sizes_100q.json \
   --run-id knn_scalability_5sizes
 python research/05_comparison/audit_results.py \
-  --suite research/05_comparison/results/suites/knn_scalability_5sizes
+  --suite research/05_comparison/results/local_archive/suites/knn_scalability_5sizes_v2
 python research/05_comparison/visualize_results.py \
-  --suite research/05_comparison/results/suites/knn_scalability_5sizes
+  --suite research/05_comparison/results/local_archive/suites/knn_scalability_5sizes_v2
 ```
 
 Use another run ID for a new run. Runtime depends on the CPU, available RAM, storage and source preparation.

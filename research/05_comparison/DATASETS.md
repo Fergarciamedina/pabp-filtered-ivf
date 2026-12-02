@@ -72,7 +72,7 @@ The workspace stores raw sources under `project/data/input/raw_dataset/<dataset_
 |---|---|---|
 | Input | `project/data/input/raw_dataset/<dataset_id>/source/` | Original HDF5 or Parquet source files and source-verification sidecars. The code reads these as inputs. |
 | Process | `project/data/process/<dataset_id>/` | Historical prepared metadata and generated eligibility-mask caches. New experiment masks are generated per campaign. IVF indexes and PABP summaries are built in RAM. |
-| Output | `research/05_comparison/results/suites/<run-id>/` | Experiment plan, generated predicates, per-case measurements, method summaries, audit and figures. Curated tables and figures are retained under `research/05_comparison/results/` for review and version control. |
+| Output | `research/05_comparison/results/local_archive/suites/<run-id>/` | Experiment plan, generated predicates, per-case measurements, method summaries, audit and figures. This local-only folder is ignored by Git; curated tables and figures are retained in the tracked result folders. |
 
 The public search API returns up to `k` ranked vector IDs and scores, plus work counters. The command-line interface serializes one query result per JSONL record. A research campaign has a `run-id`; it contains multiple scenarios, and each scenario includes queries and timed repetitions. Campaign outputs therefore include more than the API's top-k response: they also record measured latency, recall, completeness, work and provenance. These records are experiment outputs, not extra columns written into the original dataset.
 

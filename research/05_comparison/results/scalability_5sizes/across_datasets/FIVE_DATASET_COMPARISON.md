@@ -4,7 +4,7 @@ The same B1–B4 protocol was applied separately to all five dataset families. E
 
 - [Combined four-method table](FIVE_DATASET_METHOD_COMPARISON.csv)
 - [Campaign plan, detailed summaries and audit](../campaign_summary/ANALYSIS.md)
-- [Multi-dataset figures](figures/)
+- [Figures grouped by metadata distribution](figures/FIGURE_INDEX.md)
 
 ## Per-dataset comparisons
 

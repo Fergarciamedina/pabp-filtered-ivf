@@ -2,11 +2,18 @@
 
 Dataset family: Image descriptors. Vector dimension: 128. Distance: L2.
 
-This directory compares B1–B4 on the same dataset, indexed prefixes, query set, metadata predicates and search settings. It contains 160 method-scenario rows (40 scenarios × four methods) and a separate 40-row KNN reference summary. The KNN file reports reference cost; KNN is not included in method ranking.
+This directory compares B1–B4 on the same dataset, indexed prefixes, query set, metadata predicates and search settings. It contains 160 method-scenario rows (40 scenarios × four methods) and a separate 40-row KNN reference summary. The KNN file reports reference cost; KNN is not included in method ranking. Open one distribution folder to see only its 20 scenarios.
 
 - [Four-method measurements](SIFT_128_METHOD_COMPARISON.csv)
 - [KNN reference cost](SIFT_128_KNN_REFERENCE.csv)
 - [Shared formulas and definitions](../../../../metrics/METRIC_CATALOG.md)
+
+## Results by metadata distribution
+
+- [Random](./random/DISTRIBUTION_RESULTS.md)
+- [Correlated](./correlated/DISTRIBUTION_RESULTS.md)
+
+The method result pages for this dataset also link to both distribution-specific comparisons.
 
 ## Method-specific results
 

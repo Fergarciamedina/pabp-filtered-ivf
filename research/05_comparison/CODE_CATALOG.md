@@ -15,6 +15,7 @@ These scripts support the shared B1–B4 evaluation. They generate or load align
 | [`summarize.py`](summarize.py) | Aggregates per-query records into method/scenario summaries and output tables. | Called during suite execution/export. |
 | [`audit_results.py`](audit_results.py) | Recomputes result-quality and consistency checks from saved suite outputs. | Run after a campaign; does not require raw vectors for completed outputs. |
 | [`visualize_results.py`](visualize_results.py) | Generates comparison plots from saved summaries. | Run after audit/export. |
+| [`summarize_nprobe_sweep.py`](summarize_nprobe_sweep.py) | Exports per-dataset nprobe 4/16 results and plots them with the existing nprobe 8 scalability anchor. | Keeps the search-depth sensitivity study separate from the size-scaling campaign. |
 | [`search_custom_data.py`](search_custom_data.py) | Runs a one-size B1–B4 comparison on caller-supplied arrays and either real categories, a mask or generated predicates. | Optional general-purpose evaluator; separate from the five-dataset campaign. |
 
 The lecture diagram generator is in [`architecture/build_stage_diagrams.py`](architecture/build_stage_diagrams.py). It creates the shared system and method SVGs from stage definitions. The test file is [`../../tests/test_categorical_blocks.py`](../../tests/test_categorical_blocks.py).

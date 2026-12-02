@@ -195,17 +195,42 @@ def plot_setup_costs(rows, families, output):
     save_figure(fig, output / 'memory_structure_payloads_by_n.svg')
 
 
+def write_figure_index(root: Path) -> None:
+    labels = {
+        'random': 'Random metadata figures',
+        'correlated': 'Vector-correlated metadata figures',
+        'shared': 'Build and memory figures shared across distributions',
+    }
+    links = []
+    for group, title in labels.items():
+        folder = root / group
+        if not folder.is_dir():
+            continue
+        files = sorted(folder.glob('*.svg'))
+        if not files:
+            continue
+        doc_name = f'{group.upper()}_FIGURES.md'
+        entries = '\n'.join(f'- [{path.stem}]({group}/{path.name})' for path in files)
+        (root / doc_name).write_text(f'# {title}\n\n{entries}\n', encoding='utf-8')
+        links.append(f'- [{title}]({doc_name}) — {len(files)} figures')
+    (root / 'FIGURE_INDEX.md').write_text(
+        '# Comparison figures\n\nFigures are grouped by metadata workload.\n\n'
+        + '\n'.join(links) + '\n', encoding='utf-8')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--suite', type=Path, required=True)
     parser.add_argument('--output', type=Path, help='Defaults to <suite>/comparison')
-    parser.add_argument('--distribution', choices=('random', 'correlated'), default='random')
+    parser.add_argument('--distribution', choices=('random', 'correlated', 'both'), default='both',
+                        help='Metadata workload to plot; both writes separate distribution folders')
     parser.add_argument('--selectivity', type=float, default=.01, help='Selectivity for the scaling figures')
     args = parser.parse_args()
     plan = json.loads((args.suite / 'plan.json').read_text())
     settings = plan['settings']
     selectivities = sorted(set(settings['selectivities']), reverse=True)
-    if args.distribution not in settings['distributions'] or args.selectivity not in selectivities:
+    distributions = settings['distributions'] if args.distribution == 'both' else [args.distribution]
+    if any(distribution not in settings['distributions'] for distribution in distributions) or args.selectivity not in selectivities:
         parser.error('Choose a distribution and selectivity present in the plan')
     anchor = {'nlist': settings['nlist'], **settings['anchor']}
     with (args.suite / 'suite_summary.csv').open(newline='', encoding='utf-8') as source:
@@ -219,24 +244,29 @@ def main():
     if not rows or len(rows) != len(index) or set(index) != expected:
         raise ValueError('Expected all four methods and all reference predicates for each planned indexed count')
     output = args.output or args.suite / 'comparison'
-    figures = output / 'figures'
-    figures.mkdir(parents=True, exist_ok=True)
-    for count in sorted({n for n, _ in workloads}):
-        families = [name for name in DATASETS if (count, name) in workloads]
-        plot_selectivity(index, count, families, selectivities, args.distribution, figures)
+    figure_root = output / 'figures'
+    shared_figures = figure_root / 'shared'
+    shared_figures.mkdir(parents=True, exist_ok=True)
     families = [name for name in DATASETS if any(dataset == name for _, dataset in workloads)]
     counts = sorted({n for n, _ in workloads})
-    plot_pabp_pruning(index, counts, families, selectivities, args.distribution, figures)
-    plot_setup_costs(rows, families, figures)
-    scaling = [row for key, row in index.items() if key[2:4] == (args.distribution, args.selectivity)]
-    plot_scaling(scaling, args.distribution, args.selectivity, figures)
+    plot_setup_costs(rows, families, shared_figures)
+    for distribution in distributions:
+        figures = figure_root / distribution
+        figures.mkdir(parents=True, exist_ok=True)
+        for count in sorted({n for n, _ in workloads}):
+            count_families = [name for name in DATASETS if (count, name) in workloads]
+            plot_selectivity(index, count, count_families, selectivities, distribution, figures)
+        plot_pabp_pruning(index, counts, families, selectivities, distribution, figures)
+        scaling = [row for key, row in index.items() if key[2:4] == (distribution, args.selectivity)]
+        plot_scaling(scaling, distribution, args.selectivity, figures)
+    write_figure_index(figure_root)
     table = output / 'reference_comparison.csv'
     with table.open('w', newline='', encoding='utf-8') as handle:
         fields = [name for name in rows[0] if name != 'case']
         writer = csv.DictWriter(handle, fieldnames=fields, extrasaction='ignore', lineterminator='\n')
         writer.writeheader()
         writer.writerows(index[key] for key in sorted(index))
-    print(f'Created SVG comparisons and {table} from {len(rows)} reference measurements.')
+    print(f'Created distribution-grouped SVG comparisons and {table} from {len(rows)} reference measurements.')
 
 
 if __name__ == '__main__':

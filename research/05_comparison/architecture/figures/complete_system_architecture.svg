@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1540" height="844" viewBox="0 0 1540 844" role="img" aria-labelledby="title desc">
 <title id="title">PABP · Complete System Architecture</title>
-<desc id="desc">Precomputed vectors feed shared IVF and PABP block summaries. A query probes IVF; the bitwise AND of block and allowed category words drives the zero-test routing. Eligible survivors are ranked and audited against three baselines.</desc>
+<desc id="desc">Precomputed vectors feed shared IVF and PABP block summaries. A query probes IVF; the bitwise AND of block and allowed category words drives the zero-test routing. Eligible survivors are ranked and evaluated against exhaustive KNN and three filtering baselines.</desc>
 <defs>
 <linearGradient id="banner"><stop stop-color="#11374f"/><stop offset="1" stop-color="#0d5a73"/></linearGradient>
 <marker id="tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
@@ -56,7 +56,7 @@ text{font-family:Arial,Helvetica,sans-serif}
 <text x="248" y="391" class="minor" fill="#456072" text-anchor="end">1,024D</text>
 <rect x="42" y="432" width="214" height="65" rx="8" fill="white" stroke="#12567c" stroke-width="1.4"/>
 <text x="54" y="456" class="name" fill="#12567c">Base vectors X</text>
-<text x="54" y="478" class="body" fill="#142d3e">100k / 250k rows per family</text>
+<text x="54" y="478" class="body" fill="#142d3e">50k–250k rows per family</text>
 <rect x="42" y="527" width="214" height="65" rx="8" fill="white" stroke="#12567c" stroke-width="1.4"/>
 <text x="54" y="551" class="name" fill="#12567c">Query q and predicate</text>
 <text x="54" y="573" class="body" fill="#142d3e">Held-out q and category filter</text>
@@ -68,7 +68,7 @@ text{font-family:Arial,Helvetica,sans-serif}
 <text x="333" y="398" class="name" fill="#5a4384">Precompute block words</text>
 <text x="333" y="420" class="body" fill="#142d3e">Split consecutive IDs.</text>
 <text x="333" y="438" class="body" fill="#142d3e">Combine category bits.</text>
-<text x="333" y="456" class="body" fill="#142d3e">One uint64 M per block.</text>
+<text x="333" y="456" class="body" fill="#142d3e">One uint64 S_b per block.</text>
 <path class="wire" d="M509 439H526M509 458H526M570 448H580"/>
 <path d="M520 427Q550 423 571 448Q550 473 520 469Q537 448 520 427Z" fill="#ede4f6" stroke="#5a4384" stroke-width="1.7"/>
 <text x="546" y="452" class="minor" fill="#5a4384" text-anchor="middle">OR</text>
@@ -85,10 +85,10 @@ text{font-family:Arial,Helvetica,sans-serif}
 <text x="666" y="261" class="body" fill="#142d3e">Open the nearest nprobe lists.</text>
 <rect x="949" y="215" width="242" height="72" rx="8" fill="white" stroke="#096d60" stroke-width="1.4"/>
 <text x="961" y="239" class="name" fill="#096d60">Read selected block words</text>
-<text x="961" y="261" class="body" fill="#142d3e">Bring in M for the open lists.</text>
+<text x="961" y="261" class="body" fill="#142d3e">Read S_b in the open lists.</text>
 <rect x="668" y="416" width="149" height="79" rx="8" fill="white" stroke="#096d60" stroke-width="1.4"/>
 <text x="680" y="440" class="name" fill="#096d60">Encode filter</text>
-<text x="680" y="462" class="body" fill="#142d3e">Allowed word A</text>
+<text x="680" y="462" class="body" fill="#142d3e">Allowed word W_A</text>
 <rect x="1078" y="393" width="113" height="65" rx="8" fill="#fff0eb" stroke="#a23a2e" stroke-width="1.4"/>
 <text x="1090" y="417" class="name" fill="#a23a2e">Skip block</text>
 <text x="1090" y="439" class="body" fill="#142d3e">Next block</text>
@@ -104,11 +104,11 @@ text{font-family:Arial,Helvetica,sans-serif}
 <circle cx="665" cy="456" r="3" fill="#345b70"/>
 <path class="wire" d="M1071 287V328H831V399H851" marker-end="url(#tip)"/>
 <path class="wire" d="M817 456H851" marker-end="url(#tip)"/>
-<text x="834" y="391" class="bit" fill="#096d60">M</text>
-<text x="831" y="477" class="bit" fill="#096d60">A</text>
+<text x="814" y="391" class="bit" fill="#096d60">S_b</text>
+<text x="822" y="477" class="bit" fill="#096d60">W_A</text>
 <path d="M851 373H891A51 51 0 0 1 891 475H851Z" fill="#d9efe6" stroke="#096d60" stroke-width="2"/>
 <text x="891" y="417" class="name" fill="#096d60" text-anchor="middle">AND</text>
-<text x="891" y="438" class="bit" fill="#096d60" text-anchor="middle">M ∧ A</text>
+<text x="897" y="438" class="minor" fill="#096d60" text-anchor="middle">S_b &amp; W_A</text>
 <path class="wire" d="M942 425H972" marker-end="url(#tip)"/>
 <path d="M1013 387L1054 425 1013 463 972 425Z" fill="white" stroke="#096d60" stroke-width="2"/>
 <text x="1013" y="430" class="bit" fill="#096d60" text-anchor="middle">= 0?</text>
@@ -133,20 +133,24 @@ text{font-family:Arial,Helvetica,sans-serif}
 <path class="wire" d="M1492 425H1528V761H1492" stroke-dasharray="6 4" marker-end="url(#tip)"/>
 <rect x="24" y="680" width="1492" height="145" rx="14" fill="#f0f4f7" stroke="#55788d" stroke-width="1.4" stroke-dasharray="6 5"/>
 <text x="43" y="708" class="name" fill="#12567c">BENCHMARK · same base, held-out queries, metric and eligibility</text>
-<rect x="43" y="725" width="257" height="66" rx="8" fill="white" stroke="#12567c" stroke-width="1.4"/>
-<text x="55" y="749" class="name" fill="#12567c">B1 · Exact pre-filter</text>
-<text x="55" y="771" class="body" fill="#142d3e">Exact filtered target</text>
-<rect x="321" y="725" width="257" height="66" rx="8" fill="white" stroke="#12567c" stroke-width="1.4"/>
-<text x="333" y="749" class="name" fill="#12567c">B2 · IVF post-filter</text>
-<text x="333" y="771" class="body" fill="#142d3e">Shared IVF · filter ranked pool</text>
-<rect x="599" y="725" width="257" height="66" rx="8" fill="white" stroke="#12567c" stroke-width="1.4"/>
-<text x="611" y="749" class="name" fill="#12567c">B3 · FAISS bitmap</text>
-<text x="611" y="771" class="body" fill="#142d3e">Shared IVF · filter in native scan</text>
+<rect x="43" y="725" width="210" height="66" rx="8" fill="white" stroke="#12567c" stroke-width="1.4"/>
+<text x="55" y="749" class="name" fill="#12567c">B0 · Exhaustive KNN</text>
+<text x="55" y="771" class="body" fill="#142d3e">Exact filtered reference</text>
+<rect x="268" y="725" width="210" height="66" rx="8" fill="white" stroke="#12567c" stroke-width="1.4"/>
+<text x="280" y="749" class="name" fill="#12567c">B1 · Exact pre-filter</text>
+<text x="280" y="771" class="body" fill="#142d3e">Score all eligible vectors</text>
+<rect x="493" y="725" width="210" height="66" rx="8" fill="white" stroke="#12567c" stroke-width="1.4"/>
+<text x="505" y="749" class="name" fill="#12567c">B2 · IVF post-filter</text>
+<text x="505" y="771" class="body" fill="#142d3e">Filter the ranked pool</text>
+<rect x="718" y="725" width="210" height="66" rx="8" fill="white" stroke="#12567c" stroke-width="1.4"/>
+<text x="730" y="749" class="name" fill="#12567c">B3 · FAISS bitmap</text>
+<text x="730" y="771" class="body" fill="#142d3e">Filter in the native scan</text>
 <rect x="970" y="725" width="522" height="66" rx="8" fill="white" stroke="#875928" stroke-width="1.4"/>
-<text x="982" y="749" class="name" fill="#875928">Audit and compare B1–B4</text>
+<text x="982" y="749" class="name" fill="#875928">Audit B1–B4 against B0</text>
 <text x="982" y="771" class="body" fill="#142d3e">Recall@10, completeness, p50/p95, throughput and pruning work</text>
-<path class="wire" d="M171.5 791V804"/>
-<path class="wire" d="M449.5 791V804"/>
-<path class="wire" d="M727.5 791V804"/>
-<path class="wire" d="M171.5 804H948V758H970" marker-end="url(#tip)"/>
+<path class="wire" d="M148 791V804"/>
+<path class="wire" d="M373 791V804"/>
+<path class="wire" d="M598 791V804"/>
+<path class="wire" d="M823 791V804"/>
+<path class="wire" d="M148 804H948V758H970" marker-end="url(#tip)"/>
 </svg>

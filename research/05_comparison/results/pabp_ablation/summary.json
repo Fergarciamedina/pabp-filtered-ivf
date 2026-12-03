@@ -1,0 +1,81 @@
+{
+  "settings": {
+    "dataset": "sift_128",
+    "vector_count": 250000,
+    "nlist": 128,
+    "nprobe": 8,
+    "block_size": 64,
+    "query_count": 100,
+    "repetitions": 3,
+    "warmup_queries": 5,
+    "selectivity": 0.01,
+    "seed": 42,
+    "base_sha256": "fc9bf0ddbd9e5e810dd35cf1edeec6edbad10c50206321a04d7f77fb9219c28c",
+    "queries_sha256": "5fc93ea99161f07c6f3f64a865433555219caa77e0425461b6628422af0c5466",
+    "metadata_sha256": {
+      "random": "2cdd3bda2163ef5ada4ad451caafbc8b8e8adbdd8a9d261fa8a8c2066faa5d64",
+      "correlated": "cd58d0020b7859de3b9d839f0f4aa9bb49261f466cbc6df5793afb2cd131df7e"
+    }
+  },
+  "environment": {
+    "python": "3.11.17",
+    "faiss": "1.8.0",
+    "numpy": "1.26.4",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "cpu": "Apple M4",
+    "host_model": "MacBook Air",
+    "performance_cores": null,
+    "efficiency_cores": null,
+    "runtime_session": null,
+    "logical_cpus": 10,
+    "host_ram_bytes": 17179869184,
+    "faiss_threads": 1,
+    "thread_environment": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "BLIS_NUM_THREADS": "1"
+    }
+  },
+  "results": {
+    "random": {
+      "matched_rankings": 300,
+      "pruned_p50_ms": 0.1620205,
+      "no_skip_p50_ms": 0.2676045,
+      "median_paired_speedup": 1.6575939345295745,
+      "mean_pruned_rows": 8709.81,
+      "mean_no_skip_rows": 18563.12,
+      "median_eligible_in_probes": 184.0,
+      "eligible_in_probes_iqr": [
+        151.75,
+        228.25
+      ],
+      "profile_stage_p50_ms": {
+        "route_and_lookup": 0.005833,
+        "block_tests_and_filter": 0.1335,
+        "scoring": 0.012,
+        "ranking": 0.0073335
+      }
+    },
+    "correlated": {
+      "matched_rankings": 300,
+      "pruned_p50_ms": 0.060854,
+      "no_skip_p50_ms": 0.2640415,
+      "median_paired_speedup": 3.8247420284781066,
+      "mean_pruned_rows": 3888.64,
+      "mean_no_skip_rows": 18563.12,
+      "median_eligible_in_probes": 45.0,
+      "eligible_in_probes_iqr": [
+        19.0,
+        256.25
+      ],
+      "profile_stage_p50_ms": {
+        "route_and_lookup": 0.005917,
+        "block_tests_and_filter": 0.0443955,
+        "scoring": 0.005604,
+        "ranking": 0.001771
+      }
+    }
+  }
+}

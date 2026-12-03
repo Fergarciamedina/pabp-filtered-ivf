@@ -203,7 +203,7 @@ def overview_svg():
         "Five vector families flow through the same filtered search architecture.",
         "Precomputed vectors feed shared IVF and PABP block summaries. A query probes IVF; "
         "the bitwise AND of block and allowed category words drives the zero-test routing. "
-        "Eligible survivors are ranked and audited against three baselines.",
+        "Eligible survivors are ranked and evaluated against exhaustive KNN and three filtering baselines.",
     )
     for number, (x, w, title, colors) in enumerate((
         (24, 250, "Vector inputs", blue), (298, 310, "Build the index", purple),
@@ -223,14 +223,14 @@ def overview_svg():
             text(50, top + 31, desc, "minor", MUTED),
             text(248, top + 17, f"{dimensions:,}D", "minor", MUTED, "end"),
         ])
-    parts.extend(card(42, 432, 214, 65, "Base vectors X", ("100k / 250k rows per family",), blue))
+    parts.extend(card(42, 432, 214, 65, "Base vectors X", ("50k–250k rows per family",), blue))
     parts.extend(card(42, 527, 214, 65, "Query q and predicate",
                       ("Held-out q and category filter",), blue))
 
     parts.extend(card(321, 215, 264, 104, "Train shared FAISS IVF",
                       ("Fit coarse centroids on X.", "Store row IDs in inverted lists."), purple))
     parts.extend(card(321, 374, 264, 130, "Precompute block words",
-                      ("Split consecutive IDs.", "Combine category bits.", "One uint64 M per block."), purple))
+                      ("Split consecutive IDs.", "Combine category bits.", "One uint64 S_b per block."), purple))
     parts.extend([
         wire("M509 439H526M509 458H526M570 448H580", plain=True),
         '<path d="M520 427Q550 423 571 448Q550 473 520 469Q537 448 520 427Z" '
@@ -250,9 +250,9 @@ def overview_svg():
     parts.extend(card(654, 215, 221, 72, "Probe IVF lists",
                       ("Open the nearest nprobe lists.",), green))
     parts.extend(card(949, 215, 242, 72, "Read selected block words",
-                      ("Bring in M for the open lists.",), green))
+                      ("Read S_b in the open lists.",), green))
     parts.extend(card(668, 416, 149, 79, "Encode filter",
-                      ("Allowed word A",), green))
+                      ("Allowed word W_A",), green))
     parts.extend(card(1078, 393, 113, 65, "Skip block", ("Next block",), ("#a23a2e", "#fff0eb"), tinted=True))
     parts.extend(card(909, 528, 282, 69, "Check rows and score matches",
                       ("Read rows only in surviving blocks.",), green))
@@ -266,10 +266,10 @@ def overview_svg():
         '<circle cx="665" cy="456" r="3" fill="#345b70"/>',
         wire("M1071 287V328H831V399H851"),
         wire("M817 456H851"),
-        text(834, 391, "M", "bit", green[0]), text(831, 477, "A", "bit", green[0]),
+        text(814, 391, "S_b", "bit", green[0]), text(822, 477, "W_A", "bit", green[0]),
         '<path d="M851 373H891A51 51 0 0 1 891 475H851Z" fill="#d9efe6" stroke="#096d60" stroke-width="2"/>',
         text(891, 417, "AND", "name", green[0], "middle"),
-        text(891, 438, "M ∧ A", "bit", green[0], "middle"),
+        text(897, 438, "S_b & W_A", "minor", green[0], "middle"),
         wire("M942 425H972"),
         '<path d="M1013 387L1054 425 1013 463 972 425Z" fill="white" stroke="#096d60" stroke-width="2"/>',
         text(1013, 430, "= 0?", "bit", green[0], "middle"),
@@ -294,16 +294,17 @@ def overview_svg():
         text(43, 708, "BENCHMARK · same base, held-out queries, metric and eligibility", "name", blue[0]),
     ])
     for x, title, lines in (
-        (43, "B1 · Exact pre-filter", ("Exact filtered target",)),
-        (321, "B2 · IVF post-filter", ("Shared IVF · filter ranked pool",)),
-        (599, "B3 · FAISS bitmap", ("Shared IVF · filter in native scan",)),
+        (43, "B0 · Exhaustive KNN", ("Exact filtered reference",)),
+        (268, "B1 · Exact pre-filter", ("Score all eligible vectors",)),
+        (493, "B2 · IVF post-filter", ("Filter the ranked pool",)),
+        (718, "B3 · FAISS bitmap", ("Filter in the native scan",)),
     ):
-        parts.extend(card(x, 725, 257, 66, title, lines, blue))
-    parts.extend(card(970, 725, 522, 66, "Audit and compare B1–B4",
+        parts.extend(card(x, 725, 210, 66, title, lines, blue))
+    parts.extend(card(970, 725, 522, 66, "Audit B1–B4 against B0",
                       ("Recall@10, completeness, p50/p95, throughput and pruning work",), amber))
-    for center in (171.5, 449.5, 727.5):
+    for center in (148, 373, 598, 823):
         parts.append(wire(f"M{center} 791V804", plain=True))
-    parts.append(wire("M171.5 804H948V758H970"))
+    parts.append(wire("M148 804H948V758H970"))
     parts.extend(["</svg>"])
     return "\n".join(parts) + "\n"
 

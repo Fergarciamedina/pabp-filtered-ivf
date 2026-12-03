@@ -10,7 +10,7 @@ The overview follows one dataset family at a time. The five sources span local a
 
 - **Index build.** FAISS trains IVF and assigns each base vector to a list. PABP keeps the list order and groups consecutive IDs. A bitwise OR of the row category bits yields each block's presence word. The summaries can be reused for every query against that snapshot.
 - **Filtered query.** The query vector picks the nearest IVF lists. The allowed categories yield a second bit word. The AND gate tests their intersection. A zero result skips the block. A nonzero result triggers an exact category check for each row in that block before scoring and ranking.
-- **Results and evaluation.** The application can add scores and external IDs. The benchmark uses the same base vectors, held-out queries, metric and eligibility across four methods. Exact pre-filter supplies the reference. IVF post-filter, FAISS bitmap and PABP share IVF.
+- **Results and evaluation.** The application can add scores and external IDs. The benchmark evaluates B1–B4 against B0, which scores the full base to establish the exact filtered top-k. B1 scores only eligible rows and returns the same exact answer. B2, B3 and PABP share IVF.
 
 The method diagrams expand each path at the boundaries that matter for its algorithm. Each stage names its inputs, operation and outputs. The logical gates depict bitwise operations performed in software.
 

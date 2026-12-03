@@ -6,7 +6,7 @@ The archived runs retain method summaries, paired bitmap/PABP comparisons, per-q
 
 ## Result campaigns
 
-The two result folders shown on GitHub are `scalability_5sizes/` and `sweep/`. They contain the current main scalability campaign and parameter-sensitivity work. Older detailed runs and the prior reference campaign are kept in the ignored local archive.
+`scalability_5sizes/` contains the main campaign and `sweep/` contains parameter-sensitivity work. `pabp_ablation/` records a separate SIFT follow-up. It compares the same PABP search path with and without block skipping, profiles search stages, and records three repeats of the paired run. Older detailed runs and the prior reference campaign are kept in the ignored local archive.
 
 | Campaign | Question | Design | Location and role |
 |---|---|---|---|
@@ -14,6 +14,7 @@ The two result folders shown on GitHub are `scalability_5sizes/` and `sweep/`. T
 | Prior parameter sweep | How do search settings affect the methods? | 100k and 250k rows; 4 queries; two repetitions; 560 scenarios. Varied `nprobe`, block size and B2 candidate budget. | [`sweep/campaign_summary/`](sweep/campaign_summary/ANALYSIS.md), with its detailed ZIP inside `sweep/`. Earlier sensitivity results; timing evidence is exploratory. |
 | Five-size scalability | How do methods change as each dataset grows? | Five datasets; 50k–250k in five sizes; 100 queries; three repetitions; 200 scenarios. Fixed `nprobe=8`; separately recorded exhaustive KNN reference. | [`scalability_5sizes/`](scalability_5sizes/CAMPAIGN_MAP.md). Current main scalability and metadata-distribution results. |
 | Five-size `nprobe` sweep | How does IVF search breadth affect B2–B4 at each size? | Five datasets and sizes; `nprobe=4` and `16`; 100 queries; three repetitions. The existing `nprobe=8` results are referenced from the five-size campaign. | [`sweep/nprobe_5sizes_4_16/`](sweep/nprobe_5sizes_4_16/campaign_summary/ANALYSIS.md). Focused sensitivity campaign. |
+| SIFT pruning ablation and repeats | How much does enabling block skipping change the same search path? | SIFT at 250k rows, 100 queries, three repetitions, both metadata layouts, and a 1% filter. One original run plus three fresh processes. | [`pabp_ablation/`](pabp_ablation/PABP_ABLATION.md). Per-query timings and block work. |
 
 The old reference campaign is local-only. The earlier parameter sweep remains available as supporting evidence, but its B1-based reference is distinct from the independent full-base KNN records in the current campaigns.
 
@@ -36,7 +37,7 @@ The figures compare all four methods at the shared reference settings. The plots
 
 ## Version-controlled result artifacts
 
-GitHub contains two result folders: `scalability_5sizes/` and `sweep/`. Their curated summaries, figures, plans and audits are tracked. The old reference campaign, unpacked query-level suites, and legacy archive are grouped under `results/local_archive/`, which `.gitignore` excludes entirely.
+The campaign summaries, figures, plans and audits are tracked, along with the SIFT ablation records. The old reference campaign, unpacked query-level suites, and legacy archive are grouped under `results/local_archive/`, which `.gitignore` excludes entirely.
 
 | Campaign | Curated summary | Detailed query-level run |
 |---|---|---|

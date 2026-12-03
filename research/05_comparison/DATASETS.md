@@ -12,6 +12,20 @@ All experiments use precomputed source vectors. Filter metadata are generated wi
 | `glove_100` | GloVe Twitter word embeddings | 100 | 1,183,514 / 10,000 | Cosine · [HDF5](https://ann-benchmarks.com/glove-100-angular.hdf5) |
 | `cohere_wikipedia` | Simple English Wikipedia text embeddings | 1,024 | 600,000 / 46,424 | Cosine · [Pinned Parquet source](https://huggingface.co/datasets/CohereLabs/wikipedia-2023-11-embed-multilingual-v3/tree/ade45fb52bd549f5e8c065636fe4160a43c2af36/simple) |
 
+## Source file structure
+
+| Dataset | Original filename or shards | Fields consumed |
+| --- | --- | --- |
+| SIFT | `sift-128-euclidean.hdf5` | `train` and `test`, each with 128 columns |
+| GIST | `gist-960-euclidean.hdf5` | `train` and `test`, each with 960 columns |
+| Deep | `deep-image-96-angular.hdf5` | `train` and `test`, each with 96 columns |
+| GloVe | `glove-100-angular.hdf5` | `train` and `test`, each with 100 columns |
+| Cohere Wikipedia | `0000.parquet` through `0005.parquet` for the available base pool, `0006.parquet` for held-out queries | `emb` contains the passage's 1,024 float32 coordinates. `_id` identifies the source passage. The stored `title`, `text` and `url` describe that passage. |
+
+The HDF5 files contain dense float32 matrices. They also include arrays named `neighbors` and `distances` with 100 entries per source query. The evaluator recomputes exact filtered neighbors using the selected base prefix and the experiment's eligibility mask. For the 250k Cohere run, the base comes from all of `0000.parquet` and `0001.parquet` plus the first 50,000 rows of `0002.parquet`. The query vectors come from `0006.parquet`.
+
+Preparation writes `base.npy` with shape `(N, d)` and `queries.npy` with shape `(Q, d)`, both in float32. The runner memory-maps these matrices. The source files stay read-only and each campaign writes its generated filter masks under `predicates/`.
+
 ## What the vectors represent
 
 All five dataset families are consumed as dense, fixed-width numeric vectors. Their input arrays have one row per vector and one column per dimension; Cohere's Parquet `emb` field is converted into the same matrix form for evaluation. The benchmark does not use sparse-coordinate vector storage or sparse-vector retrieval. “Dense” describes this representation and does not require every coordinate to be nonzero.
